@@ -218,6 +218,14 @@
   .avisos h4 { font-size: 12.5px; margin-bottom: 4px; } .avisos h4 .hint { font-weight: 400; margin-left: 6px; }
   .av-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 0; border-top: 1px solid #f0f0f0; font-size: 12.5px; }
   .av-row .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .avisos.alerta { border-left-color: #c0392b; } .avisos.alerta h4 { color: #922b21; }
+  .pasos-et { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 6px; }
+  .paso { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #f3f3f3; color: #777; white-space: nowrap; }
+  .paso.ok { background: #e3f6ea; color: #1e8449; } .paso.mal { background: #fde8e6; color: #922b21; font-weight: 600; } .paso.opc { background: #fff; border: 1px dashed #ddd; }
+  .cierre-l { margin-top: 6px; font-size: 12.5px; color: #444; } .cierre-l b { color: #555; }
+  .aviso-ent { background: #fde8e6; color: #922b21; border-radius: 8px; padding: 7px 10px; font-size: 12px; margin-top: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .chip.alerta { background: #fde8e6; color: #922b21; font-weight: 600; } .chip.opo { background: #eaf2ff; color: #1a5276; } .chip.opo.cerr { background: #eee; color: #777; }
+  .ent { font-size: 11.5px; font-weight: 600; } .ent-entregado { color: #1e8449; } .ent-leido { color: #1a5276; } .ent-enviado { color: #888; } .ent-no_entregado { color: #922b21; }
   .avisos details { margin-top: 6px; } .avisos summary { cursor: pointer; font-size: 12px; color: #666; padding: 4px 0; }
   .card.clic { cursor: pointer; } .card.clic:hover { box-shadow: 0 2px 8px rgba(0,0,0,.16); }
   .prev { max-height: 240px; overflow: auto; border: 1px solid #eee; border-radius: 8px; }
@@ -349,8 +357,8 @@
   <div class="filters"><h3>🔍 Filtros</h3><div class="filter-row">
     <input type="text" id="filtroSearch" placeholder="Buscar cliente o celular..." oninput="renderFiltros()">
     <select id="filtroTipo" onchange="renderFiltros()"><option value="">Todos</option><option value="agua">Solo agua (Aqua Nano)</option><option value="aire">Solo aire</option><option value="botella">Solo botella filtrante</option><option value="repuesto">Compraron repuestos</option></select>
-    <select id="filtroEstado" onchange="renderFiltros()"><option value="">Todos los estados</option><option value="tanda">🎯 Tanda del mes (30 días, sin gestión)</option><option value="v30">Vence ≤ hoy + 30 días</option><option value="vencido">Con cambios vencidos</option><option value="proximo">Por vencer (90 días)</option><option value="avisado">Avisados</option><option value="al_dia">Al día</option><option value="excluido">Excluidos</option><option value="cerrado">Ya no aplica</option></select>
-    <select id="filtroGestion" onchange="renderFiltros()"><option value="">Con o sin gestión</option><option value="sin">Sin gestión (de los que ya tocan)</option><option value="con">Ya gestionados en la etapa</option><option value="accion">Con acción siguiente</option><option value="aviso">Aviso a asesor por revisar</option><option value="mano">Tienen el repuesto en mano</option><option value="errado">Número errado o celular inválido</option></select>
+    <select id="filtroEstado" onchange="renderFiltros()"><option value="">Todos los estados</option><option value="tanda">🎯 Tanda del mes (30 días, sin gestión)</option><option value="v30">Vence ≤ hoy + 30 días</option><option value="vencido">Con cambios vencidos</option><option value="proximo">Por vencer (90 días)</option><option value="avisado">Avisados</option><option value="al_dia">Al día</option><option value="excluido">Excluidos</option><option value="cerrado">Cerrados (cambio hecho, ok gracias, flujo terminado, ya no aplica)</option></select>
+    <select id="filtroGestion" onchange="renderFiltros()"><option value="">Con o sin gestión</option><option value="sin">Sin gestión (de los que ya tocan)</option><option value="con">Ya gestionados en la etapa</option><option value="accion">Con acción siguiente</option><option value="aviso">Aviso a asesor por revisar</option><option value="mano">Tienen el repuesto en mano</option><option value="errado">Número errado o celular inválido</option><option value="noent">⚠️ Mensaje o video no entregado</option><option value="opo">💼 Oportunidad comercial abierta</option></select>
     <select id="filtroTanda" onchange="renderFiltros()"><option value="">Todas las tandas</option></select>
     <select id="filtroAsesor" onchange="renderFiltros()"><option value="">Todos los asesores</option></select>
     <button class="btn red" onclick="limpiarFiltros()" title="Limpiar filtros">✕</button>
@@ -494,7 +502,7 @@ const KW = {
 const TIENE_TXT = { ollas: 'Ollas', sartenes: 'Sartenes', filtro: 'Filtro de agua', cocina: 'Cocina', presion: 'Olla a presión', aire: 'Purificador', repuesto: 'Repuestos' };
 const TIPO_TXT = { bienvenida: 'Al recibir · video de lavado', semana1: 'Semana 1 · Nutri Sensor', mes1: 'Mes 1 · brillo y Rena Lite', fincuotas: 'Un mes antes de terminar cuotas',
                    prefiltro: 'Pre-filtro de agua', filtroppal: 'Filtro principal', aire: 'Filtro de aire', botella: 'Botella filtrante (3 años)' };
-const ESTADO_TXT = { vencido: 'Vencido', proximo: 'Próximo', pendiente: 'Programado', hecho: 'Enviado', omitido: 'Omitido', caducado: 'Fuera de plazo', al_dia: 'Al día', avisado: 'Avisado', cerrado: 'Ya no aplica', excluido: 'Excluido' };
+const ESTADO_TXT = { vencido: 'Vencido', proximo: 'Próximo', pendiente: 'Programado', hecho: 'Enviado', omitido: 'Omitido', caducado: 'Fuera de plazo', al_dia: 'Al día', avisado: 'Avisado', cerrado: 'Cerrado', excluido: 'Excluido' };
 const MODO_TXT = { whatsapp: 'WhatsApp desde Bienvenida', aviso: 'avisado en persona', omitido: 'omitido', cambio: 'cambio hecho', noaplica: 'ya no aplica', por_su_cuenta: 'compró el repuesto por su cuenta' };
 /* gestiones de post venta: contactos con el cliente (crm_gestiones) y avisos a su asesor (crm_avisos_asesor) */
 const CANALES = ['llamada', 'llamada_auto', 'whatsapp', 'video', 'aviso_asesor', 'visita'];
@@ -506,6 +514,12 @@ const ACC_TXT = { volver_a_llamar: 'Volver a llamar', enviar_video: 'Enviar vide
 const ACC_SUG = { pidio_visita: 'coordinar_visita', contesto: 'enviar_video', colgo: 'enviar_video', buzon: 'volver_a_llamar', no_contesta: 'volver_a_llamar', no_desea: 'ninguna', numero_errado: 'ninguna' };
 const ETAPA_TXT = { 1: '1.er cambio', 2: '2.º cambio', 3: '3.er cambio' };
 const SEG_TXT = { pendiente: 'por revisar', contactado: 'sí lo contactó', no_contactado: 'no lo contactó' };
+/* cierre por cliente y repuesto, estado del mensaje directo y respuesta del cliente (crm_acciones: cierre, pasos, alerta_entrega, oportunidad) */
+const MOTIVO_TXT = { cambio_hecho: 'cambio hecho', ok_gracias: '«ok, gracias» tras el video', flujo_terminado: 'flujo terminado', no_aplica: 'ya no aplica' };
+const MOTIVO_CORTO = { cambio_hecho: 'cambio hecho', ok_gracias: 'ok, gracias', flujo_terminado: 'flujo terminado', no_aplica: 'ya no aplica' };
+const ENTREGA_TXT = { enviado: 'Enviado', entregado: 'Entregado', leido: 'Leído', no_entregado: 'No entregado' };
+const ENTREGA_ICO = { enviado: '✓', entregado: '✓✓', leido: '✓✓', no_entregado: '⚠️' };
+const RESP_TXT = { ok_gracias: '«Ok, gracias»', respondio: 'Respondió', pidio_visita: 'Pidió visita', no_desea: 'No desea' };
 const REP_TXT = { prefiltro: 'pre-filtro del Aqua Nano', filtroppal: 'filtro principal del Aqua Nano', aire: 'filtro del purificador de aire', botella: 'botella filtrante' };
 const DIAS_SEG = 5;        // a los 5 días del aviso al asesor toca revisar si ya contactó al cliente
 let POST = {};             // crm_cliente_post por cliente_id: asesor de seguimiento, referencia, nota, exclusión, repuesto en mano
@@ -535,7 +549,7 @@ function statusBadge(e){ const u=String(e).toUpperCase();
   if(u.includes('CANCELADO')||u.includes('CANCELADA')) return '<span class="badge badge-cancelado">CANCELADO</span>';
   return '<span class="badge badge-otro">'+esc(e||'—')+'</span>'; }
 function estadoBadge(a){ const t=ESTADO_TXT[a.estado]||a.estado; let extra='';
-  if(a.estado==='vencido') extra=' '+Math.abs(a.dias)+'d'; else if(a.estado==='proximo') extra=' en '+a.dias+'d'; else if(a.estado==='hecho'&&a.hecho_el) extra=' '+fmtCorta(a.hecho_el); else if(a.estado==='avisado'&&a.ultimo_aviso) extra=' '+fmtCorta(a.ultimo_aviso); else if(a.estado==='excluido'&&a.excluido_hasta) extra=' hasta '+fmtCorta(a.excluido_hasta);
+  if(a.estado==='vencido') extra=' '+Math.abs(a.dias)+'d'; else if(a.estado==='proximo') extra=' en '+a.dias+'d'; else if(a.estado==='hecho'&&a.hecho_el) extra=' '+fmtCorta(a.hecho_el); else if(a.estado==='avisado'&&a.ultimo_aviso) extra=' '+fmtCorta(a.ultimo_aviso); else if(a.estado==='excluido'&&a.excluido_hasta) extra=' hasta '+fmtCorta(a.excluido_hasta); else if(a.estado==='cerrado'&&a.cierre) extra=' · '+(MOTIVO_CORTO[a.cierre.motivo]||a.cierre.motivo);
   return '<span class="badge badge-'+esc(a.estado)+'">'+esc(t+extra)+'</span>'; }
 function plano(s){ return String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); }
 function titulo(n){ const MIN={de:1,del:1,la:1,las:1,los:1,y:1,e:1}; return String(n||'').toLowerCase().replace(/\s+/g,' ').trim().split(' ').map((p,i)=>i>0&&MIN[p]?p:p.charAt(0).toUpperCase()+p.slice(1)).join(' '); }
@@ -562,7 +576,7 @@ function isoLocal(d){ return isoDe(d)+'T'+hhmm(d); }            // para <input t
 function sumarDias(d,n){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()+n); }
 /* gestiones: textos y resúmenes */
 function claseG(g){ return g.canal==='whatsapp'&&g.video?'video':g.canal; }
-function resTxt(g){ if(g.canal==='visita') return g.visita_fecha?'para el '+fmtDate(g.visita_fecha):'coordinada'; return ((g.canal==='whatsapp'?RES_MSG:RES_TXT)[g.resultado])||g.resultado||''; }
+function resTxt(g){ if(g.canal==='visita') return g.visita_fecha?'para el '+fmtDate(g.visita_fecha):'coordinada'; if(g.canal==='whatsapp'&&g.respuesta) return RESP_TXT[g.respuesta]||g.respuesta; return ((g.canal==='whatsapp'?RES_MSG:RES_TXT)[g.resultado])||g.resultado||''; }
 function accTxt(k){ return ACC_TXT[k]||k||''; }
 // historial de un ciclo: contactos con el cliente (g), avisos al asesor (a) y lo anotado del ciclo (s); lo más reciente primero
 function histDe(a){ const l=[];
@@ -728,34 +742,67 @@ function refrescarFicha(){ if(FICHA&&fichaOverlay.classList.contains('active')) 
 function asesorSeg(c){ return String(postDe(c.id).asesor_seguimiento||'').trim()||c.vendedor||''; }
 function lineaCiclo(a){ const desde=a.ultimo_cambio?'último cambio '+fmtDate(a.ultimo_cambio):a.src==='repuesto'?'repuesto comprado el '+fmtDate(a.base):'desde la entrega del '+fmtDate(a.base);
   return (a.sistema?bonito(a.sistema):(a.tipo==='aire'?'Purificador de aire':a.tipo==='botella'?'Botella filtrante':'Aqua Nano (solo repuestos)'))+' · '+desde+' · cada '+a.intervalo+' meses · vence '+fmtDate(a.vence); }
+// fecha de un cierre: los automáticos y a mano tienen hora; «cambio hecho» y «ya no aplica», solo día
+function fechaCierre(f){ return f&&String(f).length>10?fmtTs(f):fmtDate(f); }
+function chipsExtra(a){ let h=''; const al=a.alerta_entrega, o=a.oportunidad;
+  if(al&&a.estado!=='cerrado') h+='<span class="chip alerta" title="Se repite antes de cerrar">⚠️ '+(al.video?'video':'mensaje')+' no entregado</span>';
+  if(o) h+='<span class="chip opo'+(o.estado==='cerrada'?' cerr':'')+'" title="'+esc(fmtTs(o.fecha)+(o.por?' · '+o.por:'')+(o.nota?' · '+o.nota:''))+'">💼 oportunidad '+esc(o.estado)+'</span>';
+  return h; }
+// los pasos de la etapa: llamada (contestó o 4 intentos), aviso al asesor, video, mensaje directo entregado y respuesta del cliente
+function pasosHtml(a){ const p=a.pasos; if(!p) return ''; const al=a.alerta_entrega||null, ll0=p.llamada||{};
+  // solo cuando el repuesto está en juego o ya tiene algún paso en la etapa (no en los que están al día sin gestión)
+  if(!enJuego(a)&&!al&&!ll0.intentos&&!p.aviso&&!p.video&&!p.mensaje_enviado&&!p.respuesta&&!(a.cierre&&['ok_gracias','flujo_terminado'].includes(a.cierre.motivo))) return '';
+  const it=(hecho, txt, f, mal, opc)=>'<span class="paso'+(hecho?' ok':mal?' mal':opc?' opc':'')+'"'+(f?' title="'+esc(fmtTs(f))+'"':'')+'>'+(hecho?'✓ ':mal?'⚠ ':'○ ')+esc(txt)+(hecho&&f?' · '+esc(fmtCorta(tsDe(f))):'')+'</span>';
+  const ll=p.llamada||{};
+  let h=it(!!ll.hecho, 'Llamada'+(!ll.hecho&&ll.intentos?' ('+ll.intentos+'/4 intentos)':''), ll.hecho||null);
+  if(p.aviso_necesario!==false) h+=it(!!p.aviso, 'Aviso al asesor', p.aviso);
+  h+=it(!!p.video, al&&al.video&&!p.video?'Video no entregado':'Video', p.video, !!(al&&al.video));
+  h+=it(!!p.mensaje, al&&!al.video?'Mensaje directo no entregado':'Mensaje directo'+(!p.mensaje&&p.mensaje_enviado?' (falta confirmar entrega)':''), p.mensaje, !!(al&&!al.video));
+  h+=it(!!p.respuesta, p.respuesta?'Respuesta: '+(RESP_TXT[p.respuesta.respuesta]||p.respuesta.respuesta).replace(/[«»]/g,''):'Respuesta del cliente (opcional)', p.respuesta&&p.respuesta.fecha, false, true);
+  return '<div class="pasos-et" title="Pasos de esta etapa. Con los cuatro primeros completos se cierra solo (flujo terminado).">'+h+'</div>'; }
+function cierreHtml(a){ const c=a.cierre; if(a.estado!=='cerrado'||!c) return '';
+  return '<div class="cierre-l">🔒 <b>Cerrado: '+esc(MOTIVO_TXT[c.motivo]||c.motivo)+'</b>'+(c.por_su_cuenta?' (compró por su cuenta)':'')+' · '+esc(fechaCierre(c.fecha))+(c.por?' · '+esc(c.por):'')+(c.origen==='auto'?' <span class="hint">(se cerró solo al completarse)</span>':'')+(c.nota?'<div class="hint">📝 '+esc(c.nota)+'</div>':'')+'</div>'; }
+function alertaHtml(a){ const al=a.alerta_entrega; if(!al||a.estado==='cerrado') return '';
+  return '<p class="aviso-ent">⚠️ El '+(al.video?'video':'mensaje directo')+' del '+esc(fmtTs(al.fecha))+' no se entregó: hay que repetirlo antes de cerrar. <button class="mini-btn reg" onclick="abrirGestion(\''+esc(a.clave)+'\',null,\''+(al.video?'video':'whatsapp')+'\')">Repetir '+(al.video?'video':'mensaje')+'</button></p>'; }
+function botonOpo(a){ const k=esc(a.clave), o=a.oportunidad&&a.oportunidad.estado;
+  return o==='abierta'?`<button class="mini-btn link" onclick="marcarPost('${k}','oportunidad','cerrada')">Cerrar oportunidad</button>`:`<button class="mini-btn link" onclick="marcarPost('${k}','oportunidad','abierta')">${o==='cerrada'?'Reabrir oportunidad':'💼 Oportunidad abierta'}</button>`; }
 function chipsCiclo(a){ const px=proximaDe(a); let h='';
   if(a.etapa) h+='<span class="chip" title="Número de cambio de este repuesto">'+ETAPA_TXT[a.etapa]+'</span>';
   if(a.tanda) h+='<span class="chip on" title="Última tanda en que se gestionó">'+esc(a.tanda)+'</span>';
   if(a.gestionado_etapa) h+='<span class="chip ok" title="Ya tiene gestión en esta etapa: no hace falta volver a llamar">✓ ya gestionado'+(a.intentos_etapa>1?' ×'+a.intentos_etapa:'')+'</span>';
   if(a.en_mano) h+='<span class="chip mano" title="Ya tiene el repuesto: solo falta cambiarlo">🧰 tiene el repuesto</span>';
-  px.forEach(p=>{ h+='<span class="chip sig'+(p.fecha&&p.fecha<=hoyISO()?' hoy':'')+'" title="Lo que sigue">→ '+esc(p.txt)+(p.fecha?' · '+esc(fmtCorta(p.fecha)):'')+'</span>'; });
+  h+=chipsExtra(a);
+  if(a.estado!=='cerrado') px.forEach(p=>{ h+='<span class="chip sig'+(p.fecha&&p.fecha<=hoyISO()?' hoy':'')+'" title="Lo que sigue">→ '+esc(p.txt)+(p.fecha?' · '+esc(fmtCorta(p.fecha)):'')+'</span>'; });
   return h; }
 function botonesCiclo(a){
   const k=esc(a.clave);
   if(FICHA&&FICHA.fechaPara===a.clave){ const pc=FICHA.fechaModo==='por_su_cuenta';
     return `<label class="hint">${pc?'¿Cuándo lo compró o lo cambió?':'Fecha del cambio'} <input type="date" id="fechaCambio" value="${hoyISO()}" max="${hoyISO()}"></label><button class="mini-btn done" onclick="confirmarCambio('${k}')">Guardar</button><button class="mini-btn" onclick="FICHA.fechaPara=null;renderFicha()">Cancelar</button>${pc?'<span class="hint" style="flex-basis:100%">El plazo vuelve a empezar desde esa fecha y no se le descuenta un repuesto del kit.</span>':''}`; }
-  if(a.estado==='cerrado'){ const u=(a.gestiones||[]).filter(g=>g.modo==='noaplica').pop(); return '<span class="hint">Marcado como «ya no aplica»'+(u?' el '+fmtDate(u.fecha):'')+'.</span>'+(u?` <button class="mini-btn link" onclick="anularGestion(${u.id})">reabrir</button>`:''); }
+  if(FICHA&&FICHA.cerrarPara===a.clave)
+    return `<label class="hint">Motivo del cierre <select id="motivoCierre"><option value="ok_gracias">${MOTIVO_TXT.ok_gracias}</option><option value="flujo_terminado">Flujo terminado (aunque no haya respondido)</option></select></label><input id="notaCierre" maxlength="500" placeholder="Nota (opcional)" style="padding:5px 8px;border:1px solid #ddd;border-radius:6px;font-size:12px"><button class="mini-btn done" onclick="cerrarCiclo('${k}')">Cerrar</button><button class="mini-btn" onclick="FICHA.cerrarPara=null;renderFicha()">Cancelar</button><span class="hint" style="flex-basis:100%">Al cerrar ya no se le insiste (sale de la tanda y del bot). Si el cambio ya se hizo, usa «Cambio hecho».</span>`;
+  if(a.estado==='cerrado'){ const ci=a.cierre||{motivo:'no_aplica'};
+    if(ci.motivo==='no_aplica'){ const u=(a.gestiones||[]).filter(g=>g.modo==='noaplica').pop(); return '<span class="hint">Marcado como «ya no aplica»'+(u?' el '+fmtDate(u.fecha):'')+'.</span>'+(u?` <button class="mini-btn link" onclick="anularGestion(${u.id})">reabrir</button>`:''); }
+    let h=ci.motivo==='cambio_hecho'?'':`<button class="mini-btn" onclick="marcarPost('${k}','reapertura')">↺ Reabrir</button>`;
+    return h+`<button class="mini-btn reg" onclick="abrirGestion('${k}')">📝 Registrar gestión</button>`+botonOpo(a); }
   let h=`<button class="mini-btn done" onclick="pedirFecha('${k}','cambio')">✓ Cambio hecho</button>`;
   if(a.estado==='vencido'||a.estado==='proximo'||a.estado==='avisado') h+=`<button class="mini-btn wa" onclick="abrirBienvenida('${esc(a.cliente_id)}','filtros')">💬 Avisar (Bienvenida)</button>`;
   h+=`<button class="mini-btn reg" onclick="abrirGestion('${k}')">📝 Registrar gestión</button>`;
   h+=`<button class="mini-btn" onclick="marcarEnMano('${k}',${a.en_mano?'false':'true'})">${a.en_mano?'🧰 Ya no lo tiene':'🧰 Tiene el repuesto'}</button>`;
   h+=`<button class="mini-btn link" onclick="pedirFecha('${k}','por_su_cuenta')">Compró por su cuenta</button>`;
   h+=`<button class="mini-btn link" onclick="marcarCiclo('${k}','noaplica')">Ya no aplica</button>`;
+  h+=`<button class="mini-btn link" onclick="pedirCierre('${k}')">🔒 Cerrar seguimiento</button>`+botonOpo(a);
   return h;
 }
-function pedirFecha(clave, modo){ if(!FICHA) return; FICHA.fechaPara=clave; FICHA.fechaModo=modo; renderFicha(); setTimeout(()=>{ const i=document.getElementById('fechaCambio'); if(i) i.focus(); },0); }
+function pedirCierre(clave){ if(!FICHA) return; FICHA.cerrarPara=clave; FICHA.fechaPara=null; renderFicha(); }
+function pedirFecha(clave, modo){ if(!FICHA) return; FICHA.fechaPara=clave; FICHA.fechaModo=modo; FICHA.cerrarPara=null; renderFicha(); setTimeout(()=>{ const i=document.getElementById('fechaCambio'); if(i) i.focus(); },0); }
 function filaHist(h){
   const rep=TIPO_TXT[h.a.tipo]||h.a.tipo;
   if(h.k==='g'){ const g=h.g, cl=claseG(g);
     const det=[g.etapa?ETAPA_TXT[g.etapa]:'', g.tanda||'', g.accion&&g.accion!=='ninguna'?'sigue: '+accTxt(g.accion).toLowerCase()+(g.accion_fecha?' el '+fmtDate(g.accion_fecha):''):'', g.call_id?'CallSid '+g.call_id:'', g.origen==='bot'?'por el bot':g.origen==='campana'?'carga en lote':''].filter(Boolean).join(' · ');
     return `<li><span><b>${CANAL_ICO[cl]} ${esc(CANAL_TXT[cl])}</b>${g.intento?' · '+g.intento+'.º intento':''} · <span class="res res-${esc(g.resultado)}">${esc(resTxt(g))}</span>
-      <span class="meta">${esc(fmtTs(g.fecha))} · ${esc(rep)}${det?' · '+esc(det):''}${g.grabacion_url?' · <a href="'+esc(urlSegura(g.grabacion_url))+'" target="_blank" rel="noopener">grabación</a>':''}</span>${g.nota?'<span class="meta nota">'+esc(g.nota)+'</span>':''}</span>
-      <span class="nw"><button class="mini-btn link" onclick="abrirGestion('${esc(h.a.clave)}',${g.id})">editar</button><button class="mini-btn link" onclick="anularPost(${g.id},'gestion')">deshacer</button></span></li>`; }
+      ${g.canal==='whatsapp'&&g.entrega?' · <span class="ent ent-'+esc(g.entrega)+'">'+ENTREGA_ICO[g.entrega]+' '+esc(ENTREGA_TXT[g.entrega]||g.entrega)+'</span>':''}
+      <span class="meta">${esc(fmtTs(g.fecha))} · ${esc(rep)}${g.canal==='whatsapp'&&g.entrega&&g.entrega!=='enviado'&&g.entrega_en&&fmtTs(g.entrega_en)!==fmtTs(g.fecha)?' · '+esc(ENTREGA_TXT[g.entrega].toLowerCase())+' '+esc(fmtTs(g.entrega_en)):''}${g.respuesta&&g.respuesta_en?' · respondió '+esc(fmtTs(g.respuesta_en)):''}${det?' · '+esc(det):''}${g.grabacion_url?' · <a href="'+esc(urlSegura(g.grabacion_url))+'" target="_blank" rel="noopener">grabación</a>':''}</span>${g.nota?'<span class="meta nota">'+esc(g.nota)+'</span>':''}</span>
+      <span class="nw">${g.canal==='whatsapp'&&!g.respuesta?['entregado','leido','no_entregado'].filter(e=>e!==g.entrega).map(e=>`<button class="mini-btn link" onclick="marcarEntrega(${g.id},'${e}')" title="Marcar como ${ENTREGA_TXT[e].toLowerCase()}">${ENTREGA_ICO[e]} ${ENTREGA_TXT[e].toLowerCase()}</button>`).join(''):''}<button class="mini-btn link" onclick="abrirGestion('${esc(h.a.clave)}',${g.id})">editar</button><button class="mini-btn link" onclick="anularPost(${g.id},'gestion')">deshacer</button></span></li>`; }
   if(h.k==='a'){ const v=h.v, toca=v.estado==='pendiente'&&v.revisar_el<=hoyISO();
     return `<li><span><b>👤 Aviso a ${esc(titulo(v.asesor))}</b> · <span class="res res-${esc(v.estado)}">${esc(SEG_TXT[v.estado])}</span>
       <span class="meta">${esc(fmtTs(v.fecha))} · ${esc(rep)}${v.etapa?' · '+ETAPA_TXT[v.etapa]:''}${v.tanda?' · '+esc(v.tanda):''} · ${v.estado==='pendiente'?(toca?'tocaba revisar el ':'se revisa el ')+fmtDate(v.revisar_el):'revisado el '+fmtDate(tsDe(v.revisado_el))}</span>${v.nota?'<span class="meta nota">'+esc(v.nota)+'</span>':''}
@@ -790,7 +837,7 @@ function renderFicha(){
   if(FICHA.editar) h+=formPost(c,p);
   h+='<div style="margin-top:8px">'+chipsTiene(c.tiene)+'</div></div>';
   h+='<div class="detail-section"><h3>🛒 Compras</h3><ul class="lista">'+c.ordenes.map(o=>`<li class="clic" onclick="openDetail(${o['N° Orden']})"><span><b>${esc(fmtDate(fechaOrden(o)||o['Fecha Ordenado']))}</b> · ${esc(productoCorto(o['Productos']))}<span class="meta">Pedido ${o['N° Orden']} · ${esc(o['Vendedor'])}${o['Crédito/Contado']==='Crédito'?' · '+(o['Cuotas']||'')+' cuotas':' · contado'}</span></span><span class="nw" style="text-align:right">${statusBadge(o['Estatus'])}<span class="meta">${money(o['Total'])}</span></span></li>`).join('')+'</ul></div>';
-  if(cics.length){ h+='<div class="detail-section"><h3>💧 Filtros</h3>'+cics.map(a=>`<div class="acc-item" data-ciclo="${esc(a.tipo)}"><div class="cab"><b>${esc(TIPO_TXT[a.tipo]||a.tipo)}</b>${estadoBadge(a)}</div><div class="sub">${esc(lineaCiclo(a))}${a.cambios?' · '+a.cambios+' cambio(s) anotado(s)':''}${a.ultimo_aviso?' · avisado el '+fmtDate(a.ultimo_aviso):''}</div><div style="margin-top:5px">${chipsCiclo(a)}</div><div class="acc-acts">${botonesCiclo(a)}</div></div>`).join('')+'</div>'; }
+  if(cics.length){ h+='<div class="detail-section"><h3>💧 Filtros</h3>'+cics.map(a=>`<div class="acc-item" data-ciclo="${esc(a.tipo)}"><div class="cab"><b>${esc(TIPO_TXT[a.tipo]||a.tipo)}</b>${estadoBadge(a)}</div><div class="sub">${esc(lineaCiclo(a))}${a.cambios?' · '+a.cambios+' cambio(s) anotado(s)':''}${a.ultimo_aviso?' · avisado el '+fmtDate(a.ultimo_aviso):''}</div><div style="margin-top:5px">${chipsCiclo(a)}</div>${pasosHtml(a)}${cierreHtml(a)}${alertaHtml(a)}<div class="acc-acts">${botonesCiclo(a)}</div></div>`).join('')+'</div>'; }
   const hist=[]; acs.forEach(a=>histDe(a).forEach(x=>hist.push(x))); hist.sort((x,y)=>(y.ts||0)-(x.ts||0));
   if(hist.length){ const ver=FICHA.histTodo?hist:hist.slice(0,8);
     h+='<div class="detail-section" id="fichaHist"><h3>📝 Historial de gestiones <span class="hint" style="text-transform:none;font-weight:400">'+hist.length+' anotada(s)</span></h3><ul class="lista">'+ver.map(filaHist).join('')+'</ul>'+(hist.length>ver.length?'<button class="mini-btn link" onclick="FICHA.histTodo=true;renderFicha()">ver las '+hist.length+'</button>':'')+'</div>'; }
@@ -840,20 +887,31 @@ async function marcarCiclo(clave, modo, fechaISO){
   await recargarAcciones();
 }
 async function anularGestion(id){ if(!SB) return; const {error}=await SB.from('crm_seguimiento').update({anulado:true}).eq('id',id); if(error){ toast('No se pudo deshacer: '+error.message, true); return; } toast('Deshecho'); await recargarAcciones(); }
+/* cierre a mano, reapertura y oportunidad comercial (crm_post_marcar: la última marca manda) */
+async function marcarPost(clave, clase, valor, nota){ const a=ACCIONES.find(x=>x.clave===clave); if(!a||!SB) return;
+  const {error}=await SB.rpc('crm_post_marcar',{p_cliente:a.cliente_id, p_tipo:a.tipo, p_clase:clase, p_valor:valor||null, p_nota:nota||null, p_fecha:null});
+  if(error){ toast('No se pudo guardar: '+error.message, true); return; }
+  if(FICHA) FICHA.cerrarPara=null;
+  toast(clase==='cierre'?'Cerrado: '+MOTIVO_TXT[valor]+'. Ya no se le insiste.':clase==='reapertura'?'Reabierto: vuelve al seguimiento':'Oportunidad comercial '+valor);
+  await recargarAcciones(); }
+async function cerrarCiclo(clave){ const m=document.getElementById('motivoCierre'), n=document.getElementById('notaCierre'); await marcarPost(clave, 'cierre', m?m.value:'flujo_terminado', n?n.value.trim():''); }
+async function marcarEntrega(id, valor){ if(!SB) return; const {error}=await SB.rpc('crm_gestion_editar',{p_id:id, p_datos:{entrega:valor}});
+  if(error){ toast('No se pudo guardar: '+error.message, true); return; }
+  toast(valor==='no_entregado'?'Anotado: no se entregó. Hay que repetirlo antes de cerrar.':'Anotado: '+ENTREGA_TXT[valor].toLowerCase()); await recargarAcciones(); }
 async function anularPost(id, que){ if(!SB) return; const {error}=await SB.rpc('crm_gestion_anular',{p_id:id, p_que:que}); if(error){ toast('No se pudo deshacer: '+error.message, true); return; } toast('Deshecho'); await recargarAcciones(); }
 async function revisarAviso(id, estado){ if(!SB) return; const {error}=await SB.rpc('crm_aviso_revisar',{p_id:id, p_estado:estado, p_nota:null}); if(error){ toast('No se pudo guardar: '+error.message, true); return; }
   toast(estado==='contactado'?'Anotado: el asesor sí lo contactó':estado==='no_contactado'?'Anotado: no lo contactó. Puedes avisarle de nuevo o cambiar el asesor de seguimiento.':'Vuelve a «por revisar»'); await recargarAcciones(); }
 
 /* ============ registrar o corregir una gestión ============ */
 let GEST=null;
-function abrirGestion(clave, id){
+function abrirGestion(clave, id, canal){
   const a=ACCIONES.find(x=>x.clave===clave); if(!a){ toast('No encontré ese repuesto', true); return; }
   const ahora=new Date();
   if(id){ const g=(a.gestiones_post||[]).find(x=>x.id===id); if(!g) return;
-    GEST={clave, id, v:{canal:claseG(g), fecha:isoLocal(tsDe(g.fecha)||ahora), intento:g.intento||'', resultado:g.resultado||'', call_id:g.call_id||'', grabacion_url:g.grabacion_url||'', etapa:g.etapa||'', tanda:g.tanda||'', accion:g.accion||'', accion_fecha:g.accion_fecha||'', nota:g.nota||'', visita_fecha:g.visita_fecha||'', asesor:'', revisar_el:''}};
+    GEST={clave, id, v:{canal:claseG(g), fecha:isoLocal(tsDe(g.fecha)||ahora), intento:g.intento||'', resultado:g.resultado||'', entrega:g.entrega||'enviado', respuesta:g.resultado==='numero_errado'?'numero_errado':(g.respuesta||''), respuesta_en:g.respuesta_en?isoLocal(tsDe(g.respuesta_en)):'', call_id:g.call_id||'', grabacion_url:g.grabacion_url||'', etapa:g.etapa||'', tanda:g.tanda||'', accion:g.accion||'', accion_fecha:g.accion_fecha||'', nota:g.nota||'', visita_fecha:g.visita_fecha||'', asesor:'', revisar_el:''}};
   } else {
-    const u=(a.gestiones_post||[])[0], sug=u&&u.accion==='enviar_video'?'video':u&&u.accion==='coordinar_visita'?'aviso_asesor':'llamada';
-    GEST={clave, id:null, v:{canal:sug, fecha:isoLocal(ahora), intento:'1', resultado:'', call_id:'', grabacion_url:'', etapa:a.etapa||'', tanda:tandaActual(), accion:'', accion_fecha:'', nota:'', visita_fecha:'', asesor:titulo(a.vendedor||''), revisar_el:isoDe(sumarDias(ahora, DIAS_SEG)), nota_cliente:a.nota||''}};
+    const u=(a.gestiones_post||[])[0], sug=canal||(u&&u.accion==='enviar_video'?'video':u&&u.accion==='coordinar_visita'?'aviso_asesor':'llamada');
+    GEST={clave, id:null, v:{canal:sug, fecha:isoLocal(ahora), intento:'1', resultado:'', entrega:'enviado', respuesta:'', respuesta_en:'', call_id:'', grabacion_url:'', etapa:a.etapa||'', tanda:tandaActual(), accion:'', accion_fecha:'', nota:'', visita_fecha:'', asesor:titulo(a.vendedor||''), revisar_el:isoDe(sumarDias(ahora, DIAS_SEG)), nota_cliente:a.nota||''}};
   }
   llenarListas(); renderGestion(); gestOverlay.classList.add('active');
 }
@@ -885,7 +943,10 @@ function renderGestion(){
   else h+='<span></span>';
   h+='</div>';
   if(llamada) h+=`<label>Resultado<select data-g="resultado" onchange="sugerirAccion(this.value)">${op('','Elige el resultado…',v.resultado)}${Object.keys(RES_TXT).map(k=>op(k,RES_TXT[k],v.resultado)).join('')}</select></label>`;
-  if(msg) h+=`<label>Respuesta del cliente<select data-g="resultado">${Object.keys(RES_MSG).map(k=>op(k,RES_MSG[k],RES_MSG[v.resultado]?v.resultado:'no_contesta')).join('')}</select></label>`;
+  if(msg) h+=`<div class="dos"><label>Estado del mensaje<select data-g="entrega">${Object.keys(ENTREGA_TXT).map(k=>op(k,ENTREGA_ICO[k]+' '+ENTREGA_TXT[k],v.entrega||'enviado')).join('')}</select></label>`+
+    `<label>Respuesta del cliente<select data-g="respuesta">${op('','Sin respuesta aún',v.respuesta)}${Object.keys(RESP_TXT).map(k=>op(k,RESP_TXT[k],v.respuesta)).join('')}${op('numero_errado','Número errado o sin WhatsApp',v.respuesta)}</select></label></div>`+
+    `<label>Fecha y hora de la respuesta <span class="hint">si respondió; vacío = ahora</span><input type="datetime-local" data-g="respuesta_en" value="${esc(v.respuesta_en)}"></label>`+
+    `<p class="hint">Si queda «no entregado», sale la alerta y hay que repetirlo antes de cerrar. Con llamada, aviso al asesor, video y mensaje entregado, el cliente se cierra solo (flujo terminado); un «ok, gracias» también lo cierra.</p>`;
   if(c==='aviso_asesor') h+=`<label>¿A quién se avisó?<input data-g="asesor" list="dlAsesores" value="${esc(v.asesor)}" autocomplete="off" oninput="pintarWaAsesor(this.value)"></label><div id="waAsesor">${waAsesorHtml(a, v.asesor)}</div><p class="hint">A los ${DIAS_SEG} días aparece en «Avisos a asesores» (pestaña Filtros) para marcar si ya contactó al cliente.</p>`;
   if(llamada) h+=`<div class="dos"><label>CallSid<input data-g="call_id" maxlength="120" value="${esc(v.call_id)}" placeholder="CAxxxxxxxx"></label><label>Enlace a la grabación<input data-g="grabacion_url" type="url" maxlength="500" value="${esc(v.grabacion_url)}" placeholder="https://…"></label></div>`;
   h+=`<div class="dos"><label>Etapa del recambio<select data-g="etapa">${op('','—',v.etapa)}${[1,2,3].map(n=>op(n,ETAPA_TXT[n],v.etapa)).join('')}</select></label><label>Tanda<input data-g="tanda" list="dlTandas" maxlength="5" value="${esc(v.tanda)}" placeholder="T1, T2…" autocomplete="off"></label></div>`;
@@ -906,22 +967,29 @@ async function guardarGestion(){
   if(c==='aviso_asesor'&&!String(v.asesor).trim()){ toast('Escribe a quién se avisó', true); return; }
   const tanda=String(v.tanda||'').trim(); if(tanda&&!/^t?\d{1,3}$/i.test(tanda)){ toast('La tanda se escribe T1, T2…', true); return; }
   if(String(v.grabacion_url||'').trim()&&!/^https?:\/\//i.test(v.grabacion_url.trim())){ toast('El enlace a la grabación debe empezar con https://', true); return; }
+  let msgD=null;      // mensaje o video: estado, respuesta y su hora (el resultado lo ajusta la base según la respuesta)
+  if(c==='whatsapp'||c==='video'){ const r=v.respuesta||'', o={resultado:r==='numero_errado'?'numero_errado':'no_contesta', entrega:v.entrega||'enviado', respuesta:r==='numero_errado'?'':r};
+    if(o.respuesta){ let fr=v.respuesta_en?new Date(v.respuesta_en):new Date(); if(isNaN(fr)) fr=new Date();
+      if(fr>new Date(Date.now()+3600e3)){ toast('La hora de la respuesta no puede ser futura', true); return; }
+      if(fr<f){ toast('La respuesta no puede ser antes del mensaje', true); return; }
+      o.respuesta_en=fr.toISOString(); }
+    msgD=o; }
   const b=document.getElementById('gestGuardar'); if(b) b.disabled=true;
   let error;
   if(GEST.id){ const d={fecha:f.toISOString(), etapa:v.etapa, tanda, nota:v.nota, accion:v.accion, accion_fecha:v.accion_fecha};
-    if(llamada) Object.assign(d,{intento:v.intento, resultado:v.resultado, call_id:v.call_id, grabacion_url:v.grabacion_url}); else if(c==='visita') d.visita_fecha=v.visita_fecha; else d.resultado=v.resultado||'no_contesta';
+    if(llamada) Object.assign(d,{intento:v.intento, resultado:v.resultado, call_id:v.call_id, grabacion_url:v.grabacion_url}); else if(c==='visita') d.visita_fecha=v.visita_fecha; else Object.assign(d, msgD);
     ({error}=await SB.rpc('crm_gestion_editar',{p_id:GEST.id, p_datos:d}));
   } else {
     const fila={cliente_id:a.cliente_id, n_orden:a.n_orden, tipo:a.tipo, canal:c, fecha:f.toISOString(), etapa:v.etapa, tanda, nota:v.nota, celular:celWA(a.celular)||''};
     if(c==='aviso_asesor') Object.assign(fila,{asesor:String(v.asesor).trim(), revisar_el:v.revisar_el});
     else { Object.assign(fila,{accion:v.accion, accion_fecha:v.accion_fecha});
-      if(llamada) Object.assign(fila,{intento:v.intento, resultado:v.resultado, call_id:v.call_id, grabacion_url:v.grabacion_url}); else if(c==='visita') fila.visita_fecha=v.visita_fecha; else fila.resultado=v.resultado||'no_contesta'; }
+      if(llamada) Object.assign(fila,{intento:v.intento, resultado:v.resultado, call_id:v.call_id, grabacion_url:v.grabacion_url}); else if(c==='visita') fila.visita_fecha=v.visita_fecha; else Object.assign(fila, msgD); }
     ({error}=await SB.rpc('crm_gestion_registrar',{p_fila:fila}));
   }
   if(error){ if(b) b.disabled=false; toast('No se pudo guardar: '+error.message, true); return; }
   const editaba=!!GEST.id, notaCli=String(v.nota_cliente||'').trim();
   if(!editaba&&notaCli!==String(a.nota||'')) await guardarPost({nota:notaCli}, null, true, a.cliente_id);
-  cerrarGestion(); toast(editaba?'Gestión corregida':c==='aviso_asesor'?'Aviso anotado: se revisa en '+DIAS_SEG+' días':'Gestión anotada');
+  cerrarGestion(); toast(msgD&&msgD.entrega==='no_entregado'?'Anotado: no se entregó. Hay que repetirlo antes de cerrar.':editaba?'Gestión corregida':c==='aviso_asesor'?'Aviso anotado: se revisa en '+DIAS_SEG+' días':'Gestión anotada');
   await recargarAcciones();
 }
 // crm_acciones devuelve más de 1000 filas y Supabase corta cada respuesta en 1000:
@@ -1038,6 +1106,8 @@ function filtroCiclos(){
     if(ges==='aviso'&&!a.aviso_por_revisar) return false;
     if(ges==='mano'&&!a.en_mano) return false;
     if(ges==='errado'&&!(a.numero_errado||!celWA(a.celular))) return false;
+    if(ges==='noent'&&!a.alerta_entrega) return false;
+    if(ges==='opo'&&!(a.oportunidad&&a.oportunidad.estado==='abierta')) return false;
     if(tan==='sin'){ if(tandasDe(a).size||!enJuego(a)) return false; } else if(tan&&!tandasDe(a).has(tan)) return false;
     if(ase&&a.vendedor!==ase) return false;
     if(q&&!(plano(a.cliente).includes(q)||(dig.length>=4&&String(a.celular||'').replace(/\D/g,'').includes(dig)))) return false;
@@ -1051,7 +1121,7 @@ function celdaAsesor(a){ return `<div class="cdiv">${esc(titulo(a.vendedor||'—
 function celdaGestion(a){ if(!a) return '—'; const u=ultimaDe(a), px=proximaDe(a);
   return '<div class="ug">'+(u?esc(fmtCorta(u.ts))+' · '+esc(txtHist(u)):'<span class="hint">Sin gestión</span>')+'<div>'+
     (a.tanda?'<span class="chip on">'+esc(a.tanda)+'</span>':'')+(a.gestionado_etapa?'<span class="chip ok" title="Ya tiene gestión en esta etapa: no hace falta volver a llamar">✓ ya gestionado</span>':'')+
-    (a.en_mano?'<span class="chip mano" title="Ya tiene el repuesto: solo falta cambiarlo">🧰 en mano</span>':'')+
+    (a.en_mano?'<span class="chip mano" title="Ya tiene el repuesto: solo falta cambiarlo">🧰 en mano</span>':'')+chipsExtra(a)+
     px.map(p=>'<span class="chip sig'+(p.fecha&&p.fecha<=hoyISO()?' hoy':'')+'" title="Lo que sigue">→ '+esc(p.txt)+(p.fecha?' · '+esc(fmtCorta(p.fecha)):'')+'</span>').join('')+'</div></div>'; }
 function botonGestion(a){ return a&&a.estado!=='cerrado'?`<button class="mini-btn reg" onclick="event.stopPropagation();abrirGestion('${esc(a.clave)}')" title="Registrar gestión o nota">📝 Gestión</button>`:''; }
 function opcionesSelect(id, vals, txt){ const el=document.getElementById(id), cur=el.value, sig=vals.join('|'); if(el.dataset.sig===sig) return; el.dataset.sig=sig;
@@ -1064,9 +1134,13 @@ function renderAvisos(){
   const toca=pend.filter(x=>x.v.revisar_el<=hoyISO()), espera=pend.filter(x=>x.v.revisar_el>hoyISO());
   const fila=x=>`<div class="av-row"><span><b>${esc(titulo(x.a.cliente))}</b> · ${esc(TIPO_TXT[x.a.tipo]||x.a.tipo)}<span class="sub2">Se avisó a ${esc(titulo(x.v.asesor))} el ${esc(fmtDate(tsDe(x.v.fecha)))} · ${x.v.revisar_el<=hoyISO()?'tocaba revisar el ':'se revisa el '}${esc(fmtDate(x.v.revisar_el))}</span></span>
     <span class="acts"><button class="mini-btn done" onclick="revisarAviso(${x.v.id},'contactado')">✓ Sí lo contactó</button><button class="mini-btn" onclick="revisarAviso(${x.v.id},'no_contactado')">✗ No lo contactó</button><button class="mini-btn link" onclick="openFicha('${esc(x.a.cliente_id)}')">ficha</button></span></div>`;
-  el.innerHTML=pend.length?'<div class="avisos"><h4>👤 Avisos a asesores<span class="hint">a los '+DIAS_SEG+' días se revisa si ya contactó al cliente</span></h4>'+
+  const noEnt=ciclos().filter(a=>a.alerta_entrega&&a.estado!=='cerrado').sort((x,y)=>String(y.alerta_entrega.fecha).localeCompare(String(x.alerta_entrega.fecha)));
+  const filaNo=a=>{ const al=a.alerta_entrega, q=al.video?'video':'mensaje directo'; return `<div class="av-row"><span><b>${esc(titulo(a.cliente))}</b> · ${esc(TIPO_TXT[a.tipo]||a.tipo)}<span class="sub2">El ${q} del ${esc(fmtTs(al.fecha))} no se entregó${a.celular?' · '+esc(a.celular):''}</span></span>
+    <span class="acts"><button class="mini-btn reg" onclick="abrirGestion('${esc(a.clave)}',null,'${al.video?'video':'whatsapp'}')">Repetir ${al.video?'video':'mensaje'}</button><button class="mini-btn link" onclick="openFicha('${esc(a.cliente_id)}')">ficha</button></span></div>`; };
+  const alerta=noEnt.length?'<div class="avisos alerta"><h4>⚠️ Mensajes no entregados ('+noEnt.length+')<span class="hint">se repiten antes de cerrar al cliente</span></h4>'+noEnt.map(filaNo).join('')+'</div>':'';
+  el.innerHTML=alerta+(pend.length?'<div class="avisos"><h4>👤 Avisos a asesores<span class="hint">a los '+DIAS_SEG+' días se revisa si ya contactó al cliente</span></h4>'+
     (toca.length?toca.map(fila).join(''):'<p class="hint">Ninguno por revisar hoy.</p>')+
-    (espera.length?'<details><summary>'+espera.length+' en espera (todavía no pasan los '+DIAS_SEG+' días)</summary>'+espera.map(fila).join('')+'</details>':'')+'</div>':'';
+    (espera.length?'<details><summary>'+espera.length+' en espera (todavía no pasan los '+DIAS_SEG+' días)</summary>'+espera.map(fila).join('')+'</details>':'')+'</div>':'');
   return toca.length;
 }
 function renderFiltros(){
@@ -1472,7 +1546,9 @@ function filaCiclo(a){ const u=ultimaDe(a), px=proximaDe(a)[0], av=a.aviso_aseso
     'Distrito':distritoDe(a.ciudad), 'Provincia':provinciaDe(a.ciudad), 'Dirección':a.direccion||'', 'Referencia':a.referencia||'',
     'Vendedor':a.vendedor_pedido||'', 'Asesor de seguimiento':a.vendedor||'', 'N° Orden':a.n_orden,
     'Repuesto':TIPO_TXT[a.tipo]||a.tipo, 'Sistema':a.sistema||'', 'Compra del sistema':xFecha(a.fecha_sistema), 'Fecha último repuesto':xFecha(a.fecha_repuesto), 'Último cambio anotado':xFecha(a.ultimo_cambio),
-    'Vence':xFecha(a.vence), 'Días para vencer':a.dias, 'Estado':ESTADO_TXT[a.estado]||a.estado, 'Etapa del recambio':a.etapa?ETAPA_TXT[a.etapa]:'', 'Tanda':a.tanda||'',
+    'Vence':xFecha(a.vence), 'Días para vencer':a.dias, 'Estado':ESTADO_TXT[a.estado]||a.estado,
+    'Motivo del cierre':a.estado==='cerrado'&&a.cierre?MOTIVO_TXT[a.cierre.motivo]||a.cierre.motivo:'', 'Fecha del cierre':a.estado==='cerrado'&&a.cierre?(String(a.cierre.fecha||'').length>10?xFechaHora(a.cierre.fecha):xFecha(a.cierre.fecha)):'', 'Cerró':a.estado==='cerrado'&&a.cierre?(a.cierre.por||''):'',
+    'Mensaje no entregado':a.alerta_entrega&&a.estado!=='cerrado'?'sí':'', 'Oportunidad comercial':a.oportunidad?a.oportunidad.estado:'', 'Etapa del recambio':a.etapa?ETAPA_TXT[a.etapa]:'', 'Tanda':a.tanda||'',
     'Ya gestionado en la etapa':siNo(a.gestionado_etapa), 'Gestiones en la etapa':a.intentos_etapa||0,
     'Última gestión (fecha)':u?xFechaHora(u.ts):'', 'Última gestión':u?txtHist(u):'', 'Acción siguiente':px?px.txt:'', 'Fecha de la acción':px&&px.fecha?xFecha(px.fecha):'',
     'Aviso al asesor':av?titulo(av.asesor)+': '+SEG_TXT[av.estado]:'', 'Repuesto en mano':a.en_mano?'sí':'',

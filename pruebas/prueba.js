@@ -1,6 +1,6 @@
 // Prueba de punta a punta de Pedidos: Chromium real con un Supabase falso.
 // El Supabase falso guarda pedidos, ciclos de filtros, gestiones y avisos en memoria, aplica las mismas
-// reglas que la base (qué cuenta como «avisado», tanda del mes, número errado, repuesto en mano) y
+// reglas que la base (qué cuenta como «avisado», tanda del mes, número errado, repuesto en mano, pasos de la etapa y cierre) y
 // RECHAZA cualquier escritura directa a una tabla que deba entrar por función: si la página lo intenta, falla.
 // Uso: NODE_PATH=$(npm root -g) node pruebas/prueba.js      (necesita playwright)
 // Sin internet hacen falta las dos librerías de la página:  npm i --no-save --prefix pruebas @supabase/supabase-js@2 xlsx@0.18.5
@@ -66,7 +66,7 @@ function datosDePrueba() {
     pedido(9000010, { cliente: 'Gina Rechazada Sola', cliente_id: C(8), celular: '959000008', fecha_ordenado: '02/11/2026', estatus: 'RECHAZADA', productos: '165 - Nueva Saucier con Tapa 1.75 Lt (S/640)', total: 640 })
   ];
   const cic = (n, tipo, o) => Object.assign({ clase: 'ciclo', tipo, n_orden: n, intervalo: { prefiltro: 12, filtroppal: 48, aire: 18, botella: 36 }[tipo], fecha_sistema: null, fecha_repuesto: null, sistema: null,
-    seg: [], gestiones_post: [], avisos_asesor: [] }, o);
+    seg: [], gestiones_post: [], avisos_asesor: [], marcas: [] }, o);
   const ciclos = [
     cic(9000001, 'prefiltro', { fecha_sistema: '2025-11-25', sistema: 'AQUA ✓ NANO CTU-500' }), cic(9000001, 'filtroppal', { fecha_sistema: '2025-11-25', sistema: 'AQUA ✓ NANO CTU-500' }), cic(9000001, 'botella', { fecha_sistema: '2025-11-25', sistema: 'Nueva Botella Filtrante' }),
     cic(9000002, 'prefiltro', { fecha_sistema: '2025-10-30', sistema: 'AQUA ✓ NANO CTU-500' }), cic(9000002, 'filtroppal', { fecha_sistema: '2025-10-30', sistema: 'AQUA ✓ NANO CTU-500' }),
@@ -120,7 +120,7 @@ const ASESORES = [{ nombre: MIRIAM, celular: '958000001' }, { nombre: NELSON, ce
 
 /* ---------------- Supabase falso ---------------- */
 function crearBase(datos) {
-  const db = { llamadas: [], directas: [], claves: [], idG: 100, idA: 100, idS: 1, idK: 1, real: false };
+  const db = { llamadas: [], directas: [], claves: [], idG: 100, idA: 100, idS: 1, idK: 1, idM: 0, real: false };
   if (process.env.DATOS && !datos) {       // foto de la base real: se usa tal cual y solo se recalcula el ciclo que se toca
     db.real = true;
     db.pedidos = JSON.parse(fs.readFileSync(path.join(process.env.DATOS, 'pedidos.json'), 'utf8'));
@@ -164,6 +164,31 @@ function crearBase(datos) {
     a.en_mano = !!(marca && marca.slice(0, 10) >= a.base && (!cambioEl || marca > cambioEl));
     a.nota = x.nota || null; a.referencia = x.referencia || null; a.excluido_hasta = exh; a.excluido_motivo = x.excluido_motivo || null;
     a.asesor_fijado = (x.asesor_seguimiento || '').trim() || null; a.vendedor = a.asesor_fijado || a.vendedor_pedido;
+    // pasos de la etapa y cierre (lo mismo que cic_pasos / cic_cierre de crm_acciones)
+    const T = (l) => { const v = l.filter(Boolean).map((t) => +new Date(t)); return v.length ? new Date(Math.max(...v)).toISOString() : null; };
+    const ge = gp.filter(enEtapa), lls = ge.filter((g) => ['llamada', 'llamada_auto'].includes(g.canal)), wa = ge.filter((g) => g.canal === 'whatsapp');
+    const intentos = Math.max(lls.length, ...lls.map((g) => g.intento || 0), 0);
+    const contesto = T(lls.filter((g) => ['pidio_visita', 'no_desea', 'contesto', 'colgo', 'numero_errado'].includes(g.resultado)).map((g) => g.fecha));
+    const llHecho = contesto || (intentos >= 4 ? T(lls.map((g) => g.fecha)) : null);
+    const pAviso = T(av.filter(enEtapa).map((v) => v.fecha)), pVideo = T(wa.filter((g) => g.video && (g.entrega || 'enviado') !== 'no_entregado').map((g) => g.fecha));
+    const pMsg = T(wa.filter((g) => !g.video && ['entregado', 'leido'].includes(g.entrega)).map((g) => g.entrega_en || g.fecha)), pMsgEnv = T(wa.filter((g) => !g.video).map((g) => g.fecha));
+    const resp = ge.filter((g) => g.respuesta).sort((m, n) => new Date(n.respuesta_en || n.fecha) - new Date(m.respuesta_en || m.fecha))[0], pOk = T(ge.filter((g) => g.respuesta === 'ok_gracias').map((g) => g.respuesta_en || g.fecha));
+    const noEnt = wa.filter((g) => g.entrega === 'no_entregado' && !wa.some((h) => h.video === g.video && (new Date(h.fecha) > new Date(g.fecha) || (h.fecha === g.fecha && h.id > g.id)) && (h.entrega || 'enviado') !== 'no_entregado')).sort((m, n) => new Date(n.fecha) - new Date(m.fecha))[0];
+    a.alerta_entrega = noEnt ? { id: noEnt.id, fecha: noEnt.fecha, video: noEnt.video, entrega_en: noEnt.entrega_en } : null;
+    const marcas = (a.marcas || []).filter((m) => !m.anulado), reciente = (m, n) => (new Date(n.fecha) - new Date(m.fecha)) || (n.id - m.id);
+    const mk = marcas.filter((m) => ['cierre', 'reapertura'].includes(m.clase) && limaDia(m.fecha) >= ini).sort(reciente)[0], opo = marcas.filter((m) => m.clase === 'oportunidad').sort(reciente)[0];
+    a.oportunidad = opo ? { id: opo.id, estado: opo.valor, fecha: opo.fecha, nota: opo.nota, por: 'Oficina Prueba' } : null;
+    const reap = mk && mk.clase === 'reapertura' ? +new Date(mk.fecha) : -Infinity;
+    const fin = llHecho && (pAviso || a.compra_propia) && pVideo && pMsg ? T([llHecho, pAviso, pVideo, pMsg]) : null;
+    a.pasos = { llamada: { hecho: llHecho, intentos, contesto, ultima: T(lls.map((g) => g.fecha)) }, aviso: pAviso, aviso_necesario: !a.compra_propia, video: pVideo, mensaje: pMsg, mensaje_enviado: pMsgEnv,
+      respuesta: resp ? { id: resp.id, respuesta: resp.respuesta, fecha: resp.respuesta_en || resp.fecha } : null, completo: fin, reabierto: reap > -Infinity ? new Date(reap).toISOString() : null };
+    const cambio = de(['cambio', 'por_su_cuenta']).sort((m, n) => (m.fecha < n.fecha ? 1 : -1))[0];
+    a.cierre = noaplica && noaplica >= ini ? { motivo: 'no_aplica', fecha: noaplica, origen: 'manual', por: 'Oficina Prueba' }
+      : mk && mk.clase === 'cierre' ? { motivo: mk.valor, fecha: mk.fecha, origen: 'manual', por: 'Oficina Prueba', nota: mk.nota || null, id: mk.id }
+      : pOk && +new Date(pOk) > reap ? { motivo: 'ok_gracias', fecha: pOk, origen: 'auto', por: 'automático' }
+      : fin && +new Date(fin) > reap ? { motivo: 'flujo_terminado', fecha: fin, origen: 'auto', por: 'automático' }
+      : a.ultimo_cambio && a.ultimo_cambio >= a.base && a.dias > 90 ? { motivo: 'cambio_hecho', fecha: a.ultimo_cambio, origen: 'manual', por: 'Oficina Prueba', por_su_cuenta: cambio.modo === 'por_su_cuenta' } : null;
+    if (a.cierre) a.estado = 'cerrado';
     a.celular_e164 = /^9\d{8}$/.test(String(a.celular || '').replace(/\D/g, '').slice(-9)) ? '+51' + String(a.celular).replace(/\D/g, '').slice(-9) : null;
     return a;
   };
@@ -186,6 +211,21 @@ function crearBase(datos) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(k)) return new Date(k + 'T12:00:00-05:00').toISOString();
     const d = new Date(/(Z|[+-]\d{2}(:?\d{2})?)$/.test(k) ? k : k + '-05:00'); if (isNaN(d)) throw new Error('Fecha no válida: ' + t); return d.toISOString(); };
   const dia = (t) => { const k = String(t || '').trim(); if (/^\d{4}-\d{2}-\d{2}/.test(k)) return k.slice(0, 10); const m = k.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; };
+  // estado del mensaje y respuesta del cliente: la misma lógica de crm_gestion_estado_int
+  const ENT = { enviado: 'enviado', entregado: 'entregado', leido: 'leido', no_entregado: 'no_entregado' };
+  const RESP = { ok_gracias: 'ok_gracias', ok: 'ok_gracias', respondio: 'respondio', pidio_visita: 'pidio_visita', no_desea: 'no_desea' };
+  db.estado = function (g, d) {
+    if (g.canal !== 'whatsapp') throw new Error('El estado del mensaje y la respuesta van solo en mensajes y videos');
+    let ent = g.entrega || null, entEn = g.entrega_en || null, res = g.respuesta || null, resEn = g.respuesta_en || null;
+    if ('entrega' in d) { const t = String(d.entrega || '').trim(), e = t ? ENT[clave(t)] : 'enviado'; if (!e) throw new Error('Estado del mensaje no válido: ' + t);
+      if (e !== ent) entEn = ts(d.entrega_en) || (ent == null ? g.fecha : AHORA.toISOString()); else if ('entrega_en' in d) entEn = ts(d.entrega_en) || entEn; ent = e; }
+    if ('respuesta' in d) { const t = String(d.respuesta || '').trim(), r = t ? RESP[clave(t)] : null; if (t && !r) throw new Error('Respuesta no válida: ' + t);
+      if (!r) resEn = null; else if (r !== res) resEn = ts(d.respuesta_en) || AHORA.toISOString(); else if ('respuesta_en' in d) resEn = ts(d.respuesta_en) || resEn; res = r; }
+    if (resEn && new Date(resEn) > new Date(AHORA.getTime() + 864e5)) throw new Error('La fecha no puede ser futura');
+    if (res && [null, 'enviado', 'no_entregado'].includes(ent)) { ent = 'leido'; entEn = resEn || entEn; }
+    g.entrega = ent || 'enviado'; g.entrega_en = entEn || g.fecha; g.respuesta = res; g.respuesta_en = resEn;
+    g.resultado = { pidio_visita: 'pidio_visita', no_desea: 'no_desea', ok_gracias: 'contesto', respondio: 'contesto' }[res] || (['contesto', 'pidio_visita', 'no_desea'].includes(g.resultado) ? 'no_contesta' : g.resultado);
+  };
   // la misma lógica de crm_gestiones_registrar_int
   db.registrar = function (filas, origen, canalDef, lote) {
     const r = { insertadas: 0, duplicadas: 0, avisos: 0, sin_cliente: [], errores: [], ids: [] };
@@ -213,10 +253,14 @@ function crearBase(datos) {
       if (!res) { if (String(f.resultado || '').trim()) throw new Error('Resultado no válido: ' + f.resultado); res = canal === 'whatsapp' ? 'no_contesta' : canal === 'visita' ? 'pidio_visita' : null; if (!res) throw new Error('Falta el resultado de la llamada'); }
       const acc = String(f.accion || '').trim() ? ACC[clave(f.accion)] : null; if (String(f.accion || '').trim() && !acc) throw new Error('Acción siguiente no válida: ' + f.accion);
       const callId = String(f.call_id || '').trim() || null, intento = +String(f.intento || '').replace(/\D/g, '') || null;
-      if ((callId && a.gestiones_post.some((g) => !g.anulado && g.call_id === callId)) || a.gestiones_post.some((g) => !g.anulado && g.canal === canal && g.resultado === res && g.fecha === fec && g.intento === intento)) { r.duplicadas++; return; }
+      if ((callId && a.gestiones_post.some((g) => !g.anulado && g.call_id === callId)) || a.gestiones_post.some((g) => !g.anulado && g.canal === canal && g.resultado === res && g.fecha === fec && g.intento === intento && !!g.video === video && (canal !== 'whatsapp' || (g.entrega || 'enviado') === (ENT[clave(f.entrega)] || 'enviado')))) { r.duplicadas++; return; }
       const id = ++db.idG; let cel = String(f.celular || '').replace(/\D/g, '').slice(-9); if (!/^9\d{8}$/.test(cel)) cel = String(a.celular || '').replace(/\D/g, '').slice(-9) || null;
-      a.gestiones_post.push({ id, fecha: fec, canal, intento, resultado: res, etapa, accion: acc, accion_fecha: dia(f.accion_fecha), nota: String(f.nota || '').trim() || null, call_id: callId, grabacion_url: String(f.grabacion_url || '').trim() || null, origen, tanda: tan, video, celular: cel,
-        visita_fecha: canal === 'visita' ? dia(f.visita_fecha) : null, lote: f.lote || lote || null });
+      const g = { id, fecha: fec, canal, intento, resultado: res, etapa, accion: acc, accion_fecha: dia(f.accion_fecha), nota: String(f.nota || '').trim() || null, call_id: callId, grabacion_url: String(f.grabacion_url || '').trim() || null, origen, tanda: tan, video, celular: cel,
+        visita_fecha: canal === 'visita' ? dia(f.visita_fecha) : null, lote: f.lote || lote || null, entrega: null, entrega_en: null, respuesta: null, respuesta_en: null };
+      if (canal === 'whatsapp') { const r0 = String(f.respuesta || '').trim() || { contesto: 'respondio', pidio_visita: 'pidio_visita', no_desea: 'no_desea' }[res];
+        db.estado(g, Object.assign({ entrega: String(f.entrega || '').trim() || 'enviado', entrega_en: f.entrega_en || fec }, r0 ? { respuesta: r0, respuesta_en: f.respuesta_en || fec } : {})); }
+      else if (String(f.entrega || f.respuesta || '').trim()) throw new Error('El estado del mensaje y la respuesta van solo en mensajes y videos');
+      a.gestiones_post.push(g);
       r.insertadas++; r.ids.push({ fila: i + 1, id, que: 'gestion' });
     } catch (e) { r.errores.push({ fila: i + 1, error: e.message }); } });
     return r;
@@ -233,7 +277,15 @@ function crearBase(datos) {
       if ('fecha' in d) g.fecha = ts(d.fecha); if ('intento' in d) g.intento = +d.intento || null; if ('etapa' in d) g.etapa = +d.etapa || null; if ('tanda' in d) g.tanda = tanda(d.tanda);
       if ('accion' in d) g.accion = ACC[clave(d.accion)] || null; if ('accion_fecha' in d) g.accion_fecha = dia(d.accion_fecha); if ('nota' in d) g.nota = String(d.nota || '').trim() || null;
       if ('call_id' in d) g.call_id = String(d.call_id || '').trim() || null; if ('grabacion_url' in d) g.grabacion_url = String(d.grabacion_url || '').trim() || null;
+      if (['entrega', 'entrega_en', 'respuesta', 'respuesta_en'].some((k) => k in d) || (g.canal === 'whatsapp' && 'resultado' in d))
+        db.estado(g, 'respuesta' in d || !('resultado' in d) ? d : Object.assign({}, d, { respuesta: g.resultado === 'contesto' ? (['ok_gracias', 'respondio'].includes(g.respuesta) ? g.respuesta : 'respondio') : ['pidio_visita', 'no_desea'].includes(g.resultado) ? g.resultado : '' }));
       return { id: g.id, cliente_id: e.a.cliente_id, tipo: e.a.tipo }; },
+    crm_post_marcar: (x) => { const a = db.ciclos.find((c) => c.cliente_id === x.p_cliente && c.tipo === x.p_tipo); if (!a) throw new Error('No se encontró al cliente');
+      const cl = x.p_clase; let v = x.p_valor ? String(x.p_valor).toLowerCase() : null;
+      if (cl === 'cierre') { if (!['ok_gracias', 'flujo_terminado'].includes(v)) throw new Error('Motivo de cierre no válido'); } else if (cl === 'reapertura') v = null;
+      else if (cl === 'oportunidad') { if (!['abierta', 'cerrada'].includes(v)) throw new Error('La oportunidad es abierta o cerrada'); } else throw new Error('Marca no válida: ' + cl);
+      const id = ++db.idM; (a.marcas = a.marcas || []).push({ id, clase: cl, valor: v, fecha: new Date(AHORA.getTime() + 3600e3 + id * 1000).toISOString(), nota: String(x.p_nota || '').trim() || null });
+      return { id, cliente_id: a.cliente_id, tipo: a.tipo, clase: cl, valor: v }; },
     crm_gestion_anular: (x) => { const e = x.p_que === 'aviso' ? aviso(x.p_id) : gestion(x.p_id); if (!e) throw new Error('La gestión ya no existe'); (e.g || e.v).anulado = true; return { id: x.p_id, anulado: true }; },
     crm_aviso_revisar: (x) => { const e = aviso(x.p_id); if (!e) throw new Error('El aviso ya no existe'); if (!['contactado', 'no_contactado', 'pendiente'].includes(x.p_estado)) throw new Error('Estado no válido');
       e.v.estado = x.p_estado; e.v.revisado_el = x.p_estado === 'pendiente' ? null : AHORA.toISOString(); return { id: e.v.id, estado: e.v.estado }; },
@@ -467,14 +519,14 @@ async function main() {
   d = ultima('insert crm_seguimiento').args;
   ok(d.modo === 'por_su_cuenta' && d.fecha_gestion === '10/11/2026' && d.tipo === 'prefiltro' && d.n_orden === 9000002 && d.cliente_id === C(2), '«compró por su cuenta» se anota con su fecha', d);
   let c = await txt(pre);
-  ok(/Al día/.test(c) && /vence 10\/11\/2027/.test(c) && /1\.er cambio/.test(c) && !/tiene el repuesto/.test(c), 'reinicia el plazo, no gasta etapa y apaga «en mano»', c);
+  ok(/Cerrado · cambio hecho/.test(c) && /Cerrado: cambio hecho \(compró por su cuenta\) · 10\/11\/2026 · Oficina Prueba/.test(c) && /vence 10\/11\/2027/.test(c) && /1\.er cambio/.test(c) && !/tiene el repuesto/.test(c), 'reinicia el plazo, no gasta etapa, apaga «en mano» y queda cerrado por cambio hecho', c);
   ok(/compró el repuesto por su cuenta/.test(await txt('#fichaHist')), 'queda en el historial');
   await page.click('#fichaHist li:has-text("por su cuenta") button:has-text("deshacer")'); await quieto();
   ok(/Vencido/.test(await txt(pre)) && ultima('update crm_seguimiento'), 'se puede deshacer');
   await page.click(pre + ' button:has-text("Cambio hecho")'); await esperar(60);
   await page.click(pre + ' button:has-text("Guardar")'); await quieto();
   c = await txt(pre);
-  ok(ultima('insert crm_seguimiento').args.modo === 'cambio' && /Al día/.test(c) && /vence 20\/11\/2027/.test(c) && /2\.º cambio/.test(c), '«cambio hecho» reinicia el ciclo y pasa a la segunda etapa', c);
+  ok(ultima('insert crm_seguimiento').args.modo === 'cambio' && /Cerrado · cambio hecho/.test(c) && /vence 20\/11\/2027/.test(c) && /2\.º cambio/.test(c) && !/Cerrar seguimiento/.test(c), '«cambio hecho» reinicia el ciclo, pasa a la segunda etapa y lo cierra con su motivo', c);
   await page.keyboard.press('Escape'); await esperar(60);
 
   /* ---- 8. historial: editar, deshacer y número errado ---- */
@@ -498,10 +550,10 @@ async function main() {
   // mensaje, video y visita
   await page.click(pre + ' button:has-text("Registrar gestión")'); await esperar(60);
   await page.click('#gestBody .seg button[data-canal="video"]'); await esperar(40);
-  ok(await page.inputValue('#gestBody [data-g="resultado"]') === 'no_contesta' && await cuenta('#gestBody [data-g="intento"]') === 0 && await cuenta('#gestBody [data-g="call_id"]') === 0, 'video enviado: sin intento ni CallSid, con la respuesta del cliente');
+  ok(await page.inputValue('#gestBody [data-g="entrega"]') === 'enviado' && await page.inputValue('#gestBody [data-g="respuesta"]') === '' && await cuenta('#gestBody [data-g="intento"]') === 0 && await cuenta('#gestBody [data-g="call_id"]') === 0, 'video enviado: sin intento ni CallSid, con su estado y la respuesta del cliente');
   await page.click('#gestGuardar'); await quieto();
   f = ultima('crm_gestion_registrar').args.p_fila;
-  ok(f.canal === 'video' && f.resultado === 'no_contesta' && !('intento' in f), 'video enviado viaja como tal', f);
+  ok(f.canal === 'video' && f.resultado === 'no_contesta' && f.entrega === 'enviado' && f.respuesta === '' && !('intento' in f), 'video enviado viaja como tal', f);
   ok(/🎬 Video enviado · Sin respuesta aún/.test(await txt('#fichaHist')), 'y se lee «Video enviado · Sin respuesta aún»', await txt('#fichaHist'));
   await page.click(pre + ' button:has-text("Registrar gestión")'); await esperar(60);
   await page.click('#gestBody .seg button[data-canal="visita"]'); await esperar(40); await page.fill('#gestBody [data-g="visita_fecha"]', '2026-11-24'); await page.click('#gestGuardar'); await quieto();
@@ -510,6 +562,76 @@ async function main() {
   ok(/Visita coordinada · para el 24\/11\/2026/.test(await txt('#fichaHist')) && /Visita · 24 nov/.test(await txt(pre)), 'la visita queda como lo que sigue', await txt(pre));
   await foto('ficha-escritorio');
   await page.keyboard.press('Escape'); await esperar(60);
+
+  /* ---- 8b. pasos de la etapa, mensaje no entregado, cierre y oportunidad ---- */
+  console.log('8b. Pasos y cierre');
+  await filaDe('Ana Torres').click(); await esperar(80);
+  let pa = await txt(pre + ' .pasos-et');
+  ok(/✓ Llamada · 20 nov/.test(pa) && /○ Aviso al asesor/.test(pa) && /✓ Video · 20 nov/.test(pa) && /○ Mensaje directo/.test(pa) && /Respuesta del cliente \(opcional\)/.test(pa), 'la ficha muestra los pasos de la etapa', pa);
+  await page.click(pre + ' button:has-text("Registrar gestión")'); await esperar(60);
+  await page.click('#gestBody .seg button[data-canal="whatsapp"]'); await esperar(40);
+  ok(await page.inputValue('#gestBody [data-g="entrega"]') === 'enviado' && await page.inputValue('#gestBody [data-g="respuesta"]') === '' && JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#gestBody [data-g="entrega"] option')].map((o) => o.value))) === JSON.stringify(['enviado', 'entregado', 'leido', 'no_entregado']), 'el mensaje directo nace «enviado», sin respuesta, con los cuatro estados');
+  await page.selectOption('#gestBody [data-g="entrega"]', 'no_entregado'); await page.click('#gestGuardar'); await quieto();
+  f = ultima('crm_gestion_registrar').args.p_fila;
+  ok(f.canal === 'whatsapp' && f.entrega === 'no_entregado' && f.respuesta === '' && f.resultado === 'no_contesta', 'el estado del mensaje viaja a crm_gestion_registrar', f);
+  ok(/no se entregó/.test(await toast()), 'avisa que hay que repetirlo', await toast());
+  ok(/no se entregó: hay que repetirlo/.test(await txt(pre + ' .aviso-ent')) && /⚠ Mensaje directo no entregado/.test(await txt(pre + ' .pasos-et')) && /⚠️ mensaje no entregado/.test(await txt(pre)), 'la ficha alerta el mensaje no entregado', await txt(pre));
+  ok(/Mensaje directo · Sin respuesta aún · ⚠️ No entregado/.test(await txt('#fichaHist')), 'el historial muestra el estado del mensaje', await txt('#fichaHist'));
+  await page.click(pre + ' button:has-text("Registrar gestión")'); await esperar(60);
+  await page.click('#gestBody .seg button[data-canal="aviso_asesor"]'); await esperar(40); await page.click('#gestGuardar'); await quieto();
+  c = await txt(pre);
+  ok(!/Cerrado/.test(c) && /✓ Aviso al asesor/.test(c), 'con el mensaje sin entregar no se cierra aunque estén los demás pasos', c);
+  await page.keyboard.press('Escape'); await esperar(60);
+  av = await txt('#avisosWrap');
+  ok(/Mensajes no entregados \(1\)/.test(av) && /Ana Torres Vega/.test(av) && /El mensaje directo del 20\/11\/2026 \d\d:\d\d no se entregó/.test(av), 'Filtros alerta el mensaje no entregado', av);
+  await foto('alerta-no-entregado');
+  await page.selectOption('#filtroGestion', 'noent'); await esperar(60);
+  ok(JSON.stringify(await filasAgua()) === JSON.stringify(['Ana Torres Vega']), 'filtro «mensaje o video no entregado»', await filasAgua());
+  await page.selectOption('#filtroGestion', ''); await esperar(60);
+  await page.locator('#avisosWrap .avisos.alerta .av-row', { hasText: 'Ana' }).first().locator('button', { hasText: 'Repetir mensaje' }).click(); await esperar(80);
+  ok(await page.isVisible('#gestOverlay.active') && await page.evaluate(() => document.querySelector('#gestBody .seg button.on').dataset.canal) === 'whatsapp', '«Repetir mensaje» abre el registro con mensaje directo');
+  await page.selectOption('#gestBody [data-g="entrega"]', 'entregado'); await page.click('#gestGuardar'); await quieto();
+  f = ultima('crm_gestion_registrar').args.p_fila;
+  ok(f.canal === 'whatsapp' && f.entrega === 'entregado', 'el mensaje repetido se anota entregado', f);
+  ok(!/Mensajes no entregados/.test(await txt('#avisosWrap')), 'la alerta se va al repetirlo');
+  ok(/Cerrado · flujo terminado/.test(await filaDe('Ana Torres').textContent()), 'con los cuatro pasos el cliente se cierra solo (flujo terminado)', (await filaDe('Ana Torres').textContent()).replace(/\s+/g, ' '));
+  await page.selectOption('#filtroEstado', 'v30'); await esperar(60);
+  ok(!(await filasAgua()).includes('Ana Torres Vega'), 'cerrado, ya no se le insiste: sale de «vence ≤ 30 días»', await filasAgua());
+  await page.selectOption('#filtroEstado', 'cerrado'); await esperar(60);
+  ok((await filasAgua()).includes('Ana Torres Vega'), 'y aparece en «Cerrados»', await filasAgua());
+  await page.selectOption('#filtroEstado', ''); await esperar(60);
+  await filaDe('Ana Torres').click(); await esperar(80);
+  c = await txt(pre);
+  ok(/Cerrado: flujo terminado · 20\/11\/2026 \d\d:\d\d · automático \(se cerró solo al completarse\)/.test(c) && /✓ Mensaje directo/.test(c) && !/no se entregó/.test(c), 'la ficha dice motivo, fecha y quién cerró', c);
+  await page.click(pre + ' button:has-text("Reabrir")'); await quieto();
+  d = ultima('crm_post_marcar').args;
+  ok(d.p_cliente === C(1) && d.p_tipo === 'prefiltro' && d.p_clase === 'reapertura' && d.p_valor === null, 'reabrir va a crm_post_marcar', d);
+  ok(!/Cerrado/.test(await txt(pre + ' .badge')) && /Reabierto/.test(await toast()), 'reabierto vuelve al seguimiento', await txt(pre + ' .badge'));
+  await page.click(pre + ' button:has-text("Cerrar seguimiento")'); await esperar(60);
+  ok(JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#motivoCierre option')].map((o) => o.value))) === JSON.stringify(['ok_gracias', 'flujo_terminado']), 'motivos para cerrar a mano: ok gracias y flujo terminado');
+  await page.selectOption('#motivoCierre', 'ok_gracias'); await page.fill('#notaCierre', 'agradeció por WhatsApp'); await page.click(pre + ' .mini-btn.done'); await quieto();
+  d = ultima('crm_post_marcar').args;
+  ok(d.p_clase === 'cierre' && d.p_valor === 'ok_gracias' && d.p_nota === 'agradeció por WhatsApp', 'el cierre a mano viaja con motivo y nota', d);
+  c = await txt(pre);
+  ok(/Cerrado · ok, gracias/.test(c) && /Cerrado: «ok, gracias» tras el video · 20\/11\/2026 \d\d:\d\d · Oficina Prueba/.test(c) && /agradeció por WhatsApp/.test(c), 'queda cerrado con motivo, fecha, quién y nota', c);
+  await page.click(pre + ' button:has-text("Oportunidad abierta")'); await quieto();
+  d = ultima('crm_post_marcar').args;
+  ok(d.p_clase === 'oportunidad' && d.p_valor === 'abierta' && /💼 oportunidad abierta/.test(await txt(pre)) && await page.locator(pre + ' button', { hasText: 'Cerrar oportunidad' }).count() === 1, 'la oportunidad comercial se marca abierta', d);
+  await page.evaluate(() => document.querySelector('#fichaBody [data-ciclo="prefiltro"]').scrollIntoView()); await foto('ficha-cierre');
+  await page.locator('#fichaHist li', { hasText: 'No entregado' }).first().locator('button', { hasText: 'leído' }).click(); await quieto();
+  d = ultima('crm_gestion_editar').args;
+  ok(JSON.stringify(d.p_datos) === JSON.stringify({ entrega: 'leido' }), 'el estado del mensaje se corrige desde el historial', d);
+  await page.locator('#fichaHist li', { hasText: 'Video enviado' }).first().locator('button', { hasText: 'editar' }).click(); await esperar(80);
+  await page.selectOption('#gestBody [data-g="respuesta"]', 'ok_gracias'); await page.fill('#gestBody [data-g="respuesta_en"]', '2026-11-20T09:00'); await page.click('#gestGuardar'); await esperar(80);
+  ok(/antes del mensaje/.test(await toast()), 'la respuesta no puede ser antes del mensaje', await toast());
+  await page.fill('#gestBody [data-g="respuesta_en"]', ''); await page.click('#gestGuardar'); await quieto();
+  d = ultima('crm_gestion_editar').args;
+  ok(d.p_datos.respuesta === 'ok_gracias' && d.p_datos.entrega === 'enviado' && /^2026-11-20T15:0/.test(d.p_datos.respuesta_en || ''), 'la respuesta viaja con su hora (vacía = ahora)', d.p_datos);
+  ok(/Video enviado · «Ok, gracias» · ✓✓ Leído/.test(await txt('#fichaHist')), 'el historial muestra la respuesta y el mensaje pasa a leído', await txt('#fichaHist'));
+  await page.keyboard.press('Escape'); await esperar(60);
+  await page.selectOption('#filtroGestion', 'opo'); await esperar(60);
+  ok(JSON.stringify(await filasAgua()) === JSON.stringify(['Ana Torres Vega']) && /💼 oportunidad abierta/.test(await filaDe('Ana Torres').textContent()), 'filtro «oportunidad comercial abierta»', await filasAgua());
+  await page.selectOption('#filtroGestion', ''); await esperar(60);
 
   /* ---- 9. corregir el cliente de un pedido (nombre comodín) ---- */
   console.log('9. Cliente comodín');
@@ -549,6 +671,8 @@ async function main() {
     ok(['Vendedor', 'Asesor de seguimiento', 'N° Orden', 'Celular +51', 'Pre-filtro etapa', 'Última gestión', 'Última gestión (fecha)', 'Fecha último repuesto (pre-filtro)', 'Fecha último repuesto (principal)'].every((k) => x.cabA.includes(k)), 'con vendedor, asesor de seguimiento, N° de orden, +51, etapa, última gestión y fecha del último repuesto', x.cabA);
     ok(x.carla && x.carla['Celular +51'] === '+51959000003' && x.carla['N° Orden'] === 9000003 && x.carla.Vendedor === MIRIAM && x.carla['Pre-filtro etapa'] === '1.er cambio' && /Aviso a Marta Salas Quiroz: por revisar/.test(x.carla['Última gestión']) && x.carla.Tanda === 'T2' && x.carla['Pre-filtro vence'] === 46356, 'fila de Carla (vence el 30/11/2026 como fecha)', x.carla);
     ok(x.celda && x.celda.t === 'n' && x.celda.z === 'dd/mm/yyyy' && x.celda.v === 46324, 'la fecha de vencimiento es una fecha de Excel con su formato (29/10/2026)', x.celda);
+    const anaX = await page.evaluate(() => XLSX.utils.sheet_to_json(window.__wb.Sheets['Por repuesto'], { raw: true }).find((q) => q.Cliente === 'Ana Torres Vega' && q.Repuesto === 'Pre-filtro de agua'));
+    ok(anaX && anaX.Estado === 'Cerrado' && anaX['Motivo del cierre'] === '«ok, gracias» tras el video' && anaX['Cerró'] === 'Oficina Prueba' && anaX['Oportunidad comercial'] === 'abierta' && typeof anaX['Fecha del cierre'] === 'number', 'el Excel por repuesto trae el cierre y la oportunidad', anaX);
     ok(x.com && x.com['Fecha último repuesto'] === 45959 && x.com.Repuesto === 'Pre-filtro de agua' && x.com['Etapa del recambio'] === '1.er cambio', '«Fecha último repuesto» en su propia columna y como fecha (29/10/2025)', x.com);
     ok(/^renaware-filtros-2026-11-20\.xlsx$/.test(x.nombre), 'nombre del archivo', x.nombre);
   } else console.log('  (sin la librería xlsx no se prueba el Excel)');

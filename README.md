@@ -25,6 +25,18 @@ con cada uno y qué sigue.
     cuándo; deja listo el WhatsApp). Con etapa, tanda, acción siguiente con
     fecha y nota. Lo que llega al cliente o a su asesor deja el ciclo en
     «Avisado» 30 días; buzón, no contesta y número errado no.
+  - El **mensaje directo y el video tienen estado** (enviado, entregado, leído,
+    no entregado) y la **respuesta del cliente** con su hora («ok, gracias»,
+    respondió, pidió visita, no desea). Si no se entregó, sale en **⚠️ Mensajes
+    no entregados** y hay que repetirlo antes de cerrar.
+  - **Pasos de la etapa** (en la ficha): llamada (contestó o 4 intentos), aviso
+    al asesor (no en compra propia), video y mensaje directo entregado.
+  - **Cerrado** por cliente y repuesto, con motivo, fecha y quién: cambio hecho
+    (o compró por su cuenta), «ok, gracias» tras el video (se cierra solo al
+    anotarlo), flujo terminado (se cierra solo con los cuatro pasos, aunque no
+    responda) o ya no aplica. Cerrado no entra en la tanda ni en el bot. Se
+    puede cerrar a mano o reabrir.
+  - **Oportunidad comercial** abierta o cerrada, por cliente y repuesto.
   - **Avisos a asesores**: a los 5 días aparecen para marcar si ya contactó al
     cliente.
   - **⬆ Cargar resultados**: plantilla con la tanda del mes, carga de un Excel
@@ -112,7 +124,8 @@ entrar por función. Sin internet hacen falta las dos librerías de la página:
 | Órdenes | tabla `crm_pedidos` (una fila por orden, `cliente_id` → `clientes`) |
 | Acciones por cliente: mensajes por orden y ciclos de filtros con su estado, etapa, tanda, gestiones y avisos | función `crm_acciones()` — la misma que leen Bienvenida, el hub y el bot |
 | Estado del ciclo (cambio hecho, por su cuenta, ya no aplica) y mensajes de Bienvenida | tabla `crm_seguimiento` (deshacer = `anulado`) |
-| Contactos con el cliente (llamadas, mensajes, videos, visitas) | tabla `crm_gestiones`, por `crm_gestion_registrar` / `_editar` / `_anular` |
+| Contactos con el cliente (llamadas, mensajes, videos, visitas), estado del mensaje y respuesta | tabla `crm_gestiones`, por `crm_gestion_registrar` / `_editar` / `_anular` (estado y respuesta: `crm_gestion_estado_int`; el bot: `crm_bot_entrega`) |
+| Cierre a mano, reapertura y oportunidad comercial | tabla `crm_post_marcas`, por `crm_post_marcar` (la última marca manda; el cierre automático lo calcula `crm_acciones()`) |
 | Avisos al asesor y su revisión a los 5 días | tabla `crm_avisos_asesor`, por `crm_gestion_registrar` (canal `aviso_asesor`) y `crm_aviso_revisar` |
 | Asesor de seguimiento, referencia, nota, exclusión, repuesto en mano | tabla `crm_cliente_post`, por `crm_cliente_post_guardar` |
 | Carga en lote | `crm_gestiones_cargar` (sesión) y `crm_bot_registrar` / `crm_bot_pendientes` (llave del bot): una sola implementación, `crm_gestiones_registrar_int` |
