@@ -395,6 +395,33 @@ async function main() {
   await page.click('#globalResults button.ped'); await esperar(80);
   ok(/Pedido 9000003/.test(await txt('#detailTitle') || '') && await page.isVisible('#overlay.active'), 'abre el pedido desde el buscador');
   await page.keyboard.press('Escape');
+  // buscador maestro: producto, asesor, celular, varias palabras, N° de pedido y parecidos
+  const buscar = async (q) => { await page.fill('#globalSearch', ''); await page.fill('#globalSearch', q); await esperar(80); return txt('#globalResults'); };
+  let gs = await buscar('saucier');
+  ok(/Ver los 1 pedido\(s\) en la tabla/.test(gs) && /Pedidos \(1\)/.test(gs) && /Gina Rechazada Sola/.test(gs), 'busca por producto (lo que no es nombre)', gs);
+  await page.click('#globalResults button.ver'); await esperar(80);
+  ok(await page.isVisible('#tab-table.active, #tab-table[style*="block"]') || await cuenta('#tableBody tr.fila') === 1, 'lleva la búsqueda a la tabla de Pedidos');
+  ok(await cuenta('#tableBody tr.fila') === 1 && await page.inputValue('#searchInput') === 'saucier', 'la tabla queda con lo mismo que el buscador', await cuenta('#tableBody tr.fila'));
+  gs = await buscar('olga paredes');
+  ok(/Asesores \(1\)/.test(gs) && /Olga Paredes Ticona/.test(gs) && /ver sus pedidos/.test(gs), 'busca asesores por nombre', gs);
+  await page.locator('#globalResults button', { hasText: 'Olga Paredes Ticona' }).first().click(); await esperar(80);
+  const deOlga = await page.evaluate(() => PEDIDOS.filter((p) => p['Vendedor'] === 'Olga Paredes Ticona').length);
+  ok(await page.inputValue('#filterVendedor') === OLGA && await cuenta('#tableBody tr.fila') === deOlga && deOlga > 0, 'el asesor abre sus pedidos en la tabla', deOlga);
+  gs = await buscar('+51 959 000 003');
+  ok(/Carla Núñez Paz/.test(gs), 'busca por celular con +51 y espacios', gs);
+  await buscar('aqua'); await foto('buscador');
+  gs = await buscar('carla aqua');
+  ok(/Carla Núñez Paz/.test(gs) && !/Ana Torres/.test(gs), 'varias palabras: tienen que estar todas', gs);
+  gs = await buscar('9000004');
+  ok(/Darío Peña León/.test(gs), 'busca por N° de pedido', gs);
+  gs = await buscar('sausier');
+  ok(/esto es lo más parecido/.test(gs) && /Gina Rechazada Sola/.test(gs), 'con una letra mal, muestra lo parecido', gs);
+  gs = await buscar('zzzzqq');
+  ok(/Nada con «zzzzqq»/.test(gs), 'sin nada, lo dice', gs);
+  await page.evaluate(() => clearFilters());
+  await page.fill('#searchInput', 'botella aqua'); await page.evaluate(() => applyFilters()); await esperar(60);
+  ok(await cuenta('#tableBody tr.fila') === 1, 'la tabla también busca por palabras sueltas', await cuenta('#tableBody tr.fila'));
+  await page.evaluate(() => { clearFilters(); cerrarBusqueda(); }); await esperar(60);
 
   /* ---- 3. pestaña Filtros: tarjetas y tanda del mes ---- */
   console.log('3. Filtros y tanda del mes');

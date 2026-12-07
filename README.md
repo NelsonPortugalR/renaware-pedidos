@@ -11,8 +11,12 @@ con cada uno y qué sigue.
 - **Clientes**: un cliente por fila (agrupado por `cliente_id`): compras,
   total, última compra, qué tiene y qué tiene pendiente. Filtros para celular
   inválido o número errado, posible nombre «comodín» (pedidos de 3 o más
-  vendedores) y excluidos de post venta. El buscador de arriba (cliente,
-  celular o N° de pedido, con o sin tildes) abre la ficha o el pedido.
+  vendedores) y excluidos de post venta. El **buscador de arriba es maestro**:
+  cliente, asesor, celular (con o sin +51), producto, N° de pedido, distrito,
+  dirección, estado o GDR, con o sin tildes y con varias palabras (tienen que
+  estar todas). Muestra clientes, asesores y pedidos; «Ver en la tabla» (o
+  Enter) lleva la búsqueda a Pedidos, que usa la misma regla. Si nada calza
+  exacto, muestra lo parecido (una letra de diferencia).
 - **Filtros** (post venta): ciclos de pre-filtro (12 m), filtro principal
   (48 m), filtro de aire (18 m) y botella (36 m) **por cliente**.
   - **Tanda del mes**: los que vencen en 30 días (o ya vencieron) y no tienen

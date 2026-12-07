@@ -54,6 +54,9 @@
   .gsr button.ped::before { content: '↳'; position: absolute; left: 14px; color: #bbb; }
   .gsr button.ped .pn { font-weight: 700; } .gsr button.ped .badge { margin-left: 4px; }
   .gsr button.mas { color: #c0392b; font-style: italic; }
+  .gsr .gsh { padding: 7px 12px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #999; background: #fff; border-bottom: 1px solid #f0f0f0; }
+  .gsr button.ver { color: #c0392b; font-weight: 700; background: #fff8f7; }
+  .gsr .aviso { padding: 7px 12px; font-size: 11.5px; color: #8a6d00; background: #fffbea; border-bottom: 1px solid #f0f0f0; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 16px 24px 8px; }
   .card { background: white; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); border-left: 4px solid #ccc; min-width: 0; }
   .card.red { border-left-color: #c0392b; } .card.blue { border-left-color: #2980b9; } .card.green { border-left-color: #27ae60; }
@@ -276,7 +279,7 @@
 <body>
 <div class="header">
   <div><h1>📦 Pedidos y clientes</h1><div class="subtitle">Rena Ware · Equipo Arequipa (WV08)</div></div>
-  <div class="gsearch"><input type="search" id="globalSearch" placeholder="Buscar cliente, celular o N° de pedido…" autocomplete="off" oninput="buscarGlobal()" onfocus="buscarGlobal()"><div class="gsr" id="globalResults" hidden></div></div>
+  <div class="gsearch"><input type="search" id="globalSearch" placeholder="Buscar cliente, asesor, celular, producto o N° de pedido…" autocomplete="off" oninput="buscarGlobal()" onfocus="buscarGlobal()" onkeydown="if(event.key==='Enter'){event.preventDefault();verEnTabla();}"><div class="gsr" id="globalResults" hidden></div></div>
   <div class="header-right"><span id="whoami"></span> · <a href="#" onclick="doLogout();return false">Salir</a></div>
 </div>
 <div id="loadBanner" style="display:none;background:#fdecea;color:#922b21;padding:8px 24px;font-size:12px"></div>
@@ -639,14 +642,14 @@ let sortCol='_fecha', sortAsc=false;
 function sortTable(c){ if(sortCol===c) sortAsc=!sortAsc; else {sortCol=c; sortAsc=c!=='_fecha'&&c!=='Total';} applyFilters(); }
 let filtered=[];
 function applyFilters(){
-  const s=plano(searchInput.value.trim()), v=filterVendedor.value, per=filterPeriodo.value, di=filterDistrito.value, es=filterEstatus.value, tp=filterTipoPago.value;
+  const toks=palabrasDe(searchInput.value), flojo=toks.length>0&&!PEDIDOS.some(p=>coincide(p, toks, false)), v=filterVendedor.value, per=filterPeriodo.value, di=filterDistrito.value, es=filterEstatus.value, tp=filterTipoPago.value;
   filtered=PEDIDOS.filter(p=>{
     if(v&&p['Vendedor']!==v) return false;
     if(per&&String(p['Período'])!==String(per)) return false;
     if(di&&district(p)!==di) return false;
     if(es&&!String(p['Estatus']).toUpperCase().includes(es)) return false;
     if(tp==='auto'){ if(!p['Autocompra']) return false; } else if(tp==='noauto'){ if(p['Autocompra']) return false; } else if(tp&&p['Crédito/Contado']!==tp) return false;
-    if(s){ const h=plano([p['Cliente'],p['Vendedor'],p['Productos'],p['N° Orden'],p['Ciudad'],p['Email'],p['Celular']].join(' ')); if(!h.includes(s)) return false; }
+    if(toks.length&&!coincide(p, toks, flojo)) return false;
     return true;
   });
   const key=p=>sortCol==='_fecha'?(parseDate(p['Fecha Ordenado'])||0).valueOf():p[sortCol];
@@ -690,23 +693,71 @@ function updateCards(){
   c_cuotas.textContent=s.filter(p=>{ if(p['Crédito/Contado']!=='Crédito'||!p['Cuotas']) return false; const m=monthsDiff(p['Fecha Ordenado']); return m!=null&&m<p['Cuotas']; }).length;
 }
 
-/* ============ búsqueda global ============ */
-function buscarGlobal(){
-  const q=plano((globalSearch.value||'').trim()), box=globalResults;
-  if(q.length<2){ box.hidden=true; box.innerHTML=''; return; }
-  const dig=q.replace(/\D/g,'');
-  const fila=(cls,go,t,sub)=>'<button type="button" class="'+cls+'" onclick="'+go+';cerrarBusqueda()">'+t+(sub?'<span class="sub">'+esc(sub)+'</span>':'')+'</button>';
-  const pedido=p=>fila('ped','openDetail('+p['N° Orden']+')', '<span class="pn">'+esc(fmtDate(fechaOrden(p)||p['Fecha Ordenado']))+'</span> · '+esc(productoCorto(p['Productos']))+' '+statusBadge(p['Estatus']), 'Pedido '+p['N° Orden']+' · '+money(p['Total'])+' · '+p['Vendedor']);
-  let h='';
-  if(dig.length>=5) PEDIDOS.filter(p=>String(p['N° Orden']).includes(dig)).slice(0,4).forEach(p=>{ h+=fila('cli','openDetail('+p['N° Orden']+')', esc('Pedido '+p['N° Orden']+' · '+titulo(p['Cliente'])), fmtDate(p['Fecha Ordenado'])+' · '+productoCorto(p['Productos'])); });
-  CLIENTES.filter(c=>plano(c.nombre).includes(q)||(dig.length>=4&&String(c.celular).replace(/\D/g,'').includes(dig))).slice(0,6).forEach(c=>{
-    h+=fila('cli',"openFicha('"+esc(c.id)+"')", '👤 '+esc(titulo(c.nombre)), [c.distrito, c.celular, c.ordenes.length+(c.ordenes.length===1?' compra':' compras')+' · ver ficha', c.pend.length?c.pend.length+' pendiente(s)':''].filter(Boolean).join(' · '));
-    c.ordenes.slice(0,5).forEach(p=>{ h+=pedido(p); });
-    if(c.ordenes.length>5) h+=fila('ped mas',"openFicha('"+esc(c.id)+"')", '… '+(c.ordenes.length-5)+' pedido(s) más en su ficha');
-  });
-  box.innerHTML=h||'<div class="vacio">Nada con «'+esc(globalSearch.value.trim())+'».</div>';
-  box.hidden=false;
+/* ============ buscador maestro ============ */
+// Cada palabra que se escribe tiene que estar en algún dato del pedido: cliente, asesor, producto, N° de orden, celular,
+// distrito, dirección, correo, período, estado o GDR. Sin tildes ni mayúsculas; los números se comparan por dígitos
+// (el celular con o sin +51). Si nada calza exacto, se aceptan palabras con una letra de diferencia («parecidos»).
+// La misma regla filtra la tabla de Pedidos (coincide), así el buscador de arriba y el de la tabla dan lo mismo.
+function palabrasDe(q){ return plano(q).replace(/[^a-z0-9@.\s]/g,' ').split(/\s+/).map(t=>t.replace(/^\.+|\.+$/g,'')).filter(Boolean); }
+function textoPedido(p){ return plano([p['Cliente'],p['Vendedor'],p['Productos'],p['N° Orden'],p['Ciudad'],p['Dirección'],p['Email'],p['Celular'],p['Período'],p['Estatus'],p['GDR #'],p['Crédito/Contado']].join(' ')).replace(/[^a-z0-9@.\s]/g,' '); }
+function digitosPedido(p){ return [p['N° Orden'],p['Celular'],p['GDR #']].map(x=>{ let d=String(x==null?'':x).replace(/\D/g,''); if(d.length===11&&d.startsWith('51')) d=d.slice(2); return d; }).join(' '); }
+function unaLetra(a,b){ if(a===b) return true; const la=a.length, lb=b.length; if(Math.abs(la-lb)>1) return false;
+  let i=0; while(i<la&&i<lb&&a[i]===b[i]) i++;
+  if(la===lb) return a.slice(i+1)===b.slice(i+1)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2));
+  return la>lb?a.slice(i+1)===b.slice(i):a.slice(i)===b.slice(i+1); }
+function palabraCalza(t, texto, dig, flojo){
+  if(texto.includes(t)) return true;
+  if(/^\d{4,}$/.test(t)){ const d=t.length===11&&t.startsWith('51')?t.slice(2):t; return dig.includes(d); }
+  if(!flojo||t.length<5||/\d/.test(t)) return false;
+  return texto.split(/\s+/).some(w=>w.length>=4&&[w, w.slice(0,t.length), w.slice(0,t.length+1), w.slice(0,t.length-1)].some(x=>unaLetra(t,x)));
 }
+function coincide(p, toks, flojo){ const tx=textoPedido(p), dg=digitosPedido(p); return toks.every(t=>palabraCalza(t, tx, dg, flojo)); }
+function calzaTexto(texto, toks, flojo){ const tx=plano(texto).replace(/[^a-z0-9@.\s]/g,' '), dg=String(texto).replace(/\D/g,''); return toks.every(t=>palabraCalza(t, tx, dg, flojo)); }
+// puntaje para ordenar: N° de orden y nombres pesan más que el producto o el distrito
+function puntaje(p, toks){ const c=plano(p['Cliente']), v=plano(p['Vendedor']), pr=plano(p['Productos']), n=String(p['N° Orden']);
+  return toks.reduce((s,t)=>s+(n.includes(t)?6:0)+(c.includes(t)?4:0)+(v.includes(t)?3:0)+(pr.includes(t)?2:0),0); }
+function busquedaMaestra(q){ const toks=palabrasDe(q); if(!toks.length) return null;
+  let flojo=false, peds=PEDIDOS.filter(p=>coincide(p, toks, false));
+  if(!peds.length){ flojo=true; peds=PEDIDOS.filter(p=>coincide(p, toks, true)); }
+  const fecha=p=>(parseDate(p['Fecha Ordenado'])||0).valueOf();
+  peds.sort((a,b)=>(puntaje(b,toks)-puntaje(a,toks))||(fecha(b)-fecha(a)));
+  const cli=CLIENTES.filter(c=>calzaTexto([c.nombre,c.celular,c.distrito,c.direccion,c.email].join(' '), toks, flojo));
+  const ases={}; PEDIDOS.forEach(p=>{ const n=p['Vendedor']; if(!n) return; (ases[n]=ases[n]||[]).push(p); });
+  const asesores=Object.keys(ases).filter(n=>calzaTexto(n, toks, flojo)).map(n=>({ nombre:n, peds:ases[n] })).sort((a,b)=>b.peds.length-a.peds.length);
+  return { toks, flojo, peds, cli, asesores };
+}
+function buscarGlobal(){
+  const raw=(globalSearch.value||'').trim(), box=globalResults;
+  if(plano(raw).replace(/\s/g,'').length<2){ box.hidden=true; box.innerHTML=''; return; }
+  const r=busquedaMaestra(raw);
+  const fila=(cls,go,t,sub)=>'<button type="button" class="'+cls+'" onclick="'+go+';cerrarBusqueda()">'+t+(sub?'<span class="sub">'+esc(sub)+'</span>':'')+'</button>';
+  const pedido=(p,conCli)=>fila('ped','openDetail('+p['N° Orden']+')', '<span class="pn">'+esc(fmtDate(fechaOrden(p)||p['Fecha Ordenado']))+'</span> · '+(conCli?esc(titulo(p['Cliente']))+' · ':'')+esc(productoCorto(p['Productos']))+' '+statusBadge(p['Estatus']), 'Pedido '+p['N° Orden']+' · '+money(p['Total'])+' · '+p['Vendedor']);
+  if(!r||!(r.peds.length||r.cli.length||r.asesores.length)){ box.innerHTML='<div class="vacio">Nada con «'+esc(raw)+'». Prueba con otra palabra: nombre, asesor, celular, producto o N° de pedido.</div>'; box.hidden=false; return; }
+  let h=r.flojo?'<div class="aviso">No hay nada exacto con «'+esc(raw)+'»: esto es lo más parecido.</div>':'';
+  if(r.peds.length) h+=fila('ver','verEnTabla()', '🔎 Ver los '+r.peds.length+' pedido(s) en la tabla', 'Pedidos que tienen «'+raw+'» en cualquier dato');
+  const vistos=new Set();
+  if(r.cli.length){ h+='<div class="gsh">Clientes ('+r.cli.length+')</div>';
+    r.cli.slice(0,5).forEach(c=>{
+      h+=fila('cli',"openFicha('"+esc(c.id)+"')", '👤 '+esc(titulo(c.nombre)), [c.distrito, c.celular, c.ordenes.length+(c.ordenes.length===1?' compra':' compras')+' · ver ficha', c.pend.length?c.pend.length+' pendiente(s)':''].filter(Boolean).join(' · '));
+      c.ordenes.slice(0,3).forEach(p=>{ vistos.add(p['N° Orden']); h+=pedido(p,false); });
+      if(c.ordenes.length>3) h+=fila('ped mas',"openFicha('"+esc(c.id)+"')", '… '+(c.ordenes.length-3)+' pedido(s) más en su ficha');
+    }); }
+  if(r.asesores.length){ h+='<div class="gsh">Asesores ('+r.asesores.length+')</div>';
+    r.asesores.slice(0,4).forEach(a=>{ const ent=a.peds.filter(p=>/ENTREGADA/i.test(String(p['Estatus']))).length, ult=a.peds.reduce((m,p)=>{ const f=fechaOrden(p); return f&&(!m||f>m)?f:m; }, null);
+      h+=fila('cli','verPedidosAsesor('+JSON.stringify(a.nombre).replace(/"/g,'&quot;')+')', '🧑‍💼 '+esc(titulo(a.nombre)), a.peds.length+' pedido(s) · '+ent+' entregado(s)'+(ult?' · último '+fmtDate(ult):'')+' · ver sus pedidos'); }); }
+  const resto=r.peds.filter(p=>!vistos.has(p['N° Orden']));
+  if(resto.length){ h+='<div class="gsh">Pedidos ('+resto.length+')</div>';
+    resto.slice(0,8).forEach(p=>{ h+=pedido(p,true); });
+    if(resto.length>8) h+=fila('ped mas','verEnTabla()', '… '+(resto.length-8)+' pedido(s) más: ver en la tabla'); }
+  box.innerHTML=h; box.hidden=false;
+}
+// lleva la búsqueda a la tabla de Pedidos (la misma regla por palabras), sin otros filtros
+function verEnTabla(){ const q=(globalSearch.value||'').trim(); if(!q) return;
+  searchInput.value=q; filterVendedor.value=''; filterPeriodo.value=''; filterDistrito.value=''; filterTipoPago.value=''; filterEstatus.value='';
+  applyFilters(); showTab('tab-table'); cerrarBusqueda(); window.scrollTo(0,0); }
+function verPedidosAsesor(nombre){ searchInput.value=''; filterPeriodo.value=''; filterDistrito.value=''; filterTipoPago.value=''; filterEstatus.value='';
+  filterVendedor.value=nombre; if(filterVendedor.value!==nombre){ filterVendedor.value=''; searchInput.value=nombre; }
+  applyFilters(); showTab('tab-table'); window.scrollTo(0,0); }
 function cerrarBusqueda(){ globalResults.hidden=true; globalSearch.value=''; }
 document.addEventListener('click',e=>{ if(!e.target.closest('.gsearch')) globalResults.hidden=true; });
 document.addEventListener('keydown',e=>{ if(e.key!=='Escape') return; globalResults.hidden=true; if(GEST){ cerrarGestion(); return; } if(LOTE){ cerrarLote(); return; } if(overlay.classList.contains('active')){ closeOverlay(); return; } closeFicha(); });
